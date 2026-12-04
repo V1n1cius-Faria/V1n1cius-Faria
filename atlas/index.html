@@ -7,24 +7,36 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header class="top">
-    <div class="brand"><span class="logo">◆</span> Atlas</div>
+  <a class="skip" href="#main">Pular para o conteúdo</a>
+  <header class="top" id="top">
+    <div class="brand"><span class="logo" aria-hidden="true">◆</span> Atlas</div>
+    <label class="sr" for="sel-project">Projeto</label>
     <select id="sel-project" data-sel="project" title="Projeto"></select>
+    <label class="sr" for="sel-me">Usuário atual</label>
     <select id="sel-me" data-sel="me" title="Usuário atual"></select>
     <div class="grow"></div>
-    <button class="ghost" data-act="palette">Buscar <kbd>Ctrl K</kbd></button>
-    <button class="primary" data-act="new">+ Nova tarefa <kbd>C</kbd></button>
+    <button class="ghost" type="button" data-act="theme" id="btn-theme">Tema escuro</button>
+    <button class="ghost" type="button" data-act="palette">Buscar <kbd>Ctrl+K</kbd></button>
+    <button class="primary" type="button" data-act="new">+ Nova tarefa <kbd>C</kbd></button>
   </header>
 
-  <div class="layout">
-    <nav class="side" id="side"></nav>
-    <main class="main" id="main"></main>
+  <div class="layout" id="layout">
+    <nav class="side" id="side" aria-label="Visões"></nav>
+    <main class="main" id="main" tabindex="-1"></main>
   </div>
 
   <div class="modal-wrap" id="modal">
-    <div class="modal" id="modal-box"></div>
+    <div class="modal" id="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-title"></div>
   </div>
 
-  <script src="app.js"></script>
+  <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+  <script src="js/00-core.js"></script>
+  <script src="js/10-data.js"></script>
+  <script src="js/20-views.js"></script>
+  <script src="js/25-views-more.js"></script>
+  <script src="js/30-dialogs.js"></script>
+  <script src="js/40-render.js"></script>
+  <script src="js/50-events.js"></script>
 </body>
 </html>

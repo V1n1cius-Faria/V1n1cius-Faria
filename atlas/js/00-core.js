@@ -1,0 +1,147 @@
+'use strict';
+/* Atlas · 00 núcleo: constantes, utilitários, Markdown, tema e avisos.
+   Os arquivos js/ são scripts clássicos carregados nesta ordem; compartilham o escopo global. */
+
+const KEY = 'atlas.v1';
+const KEY_BACKUP = 'atlas.v1.backup';
+const KEY_THEME = 'atlas.theme';
+const STATUSES = ['Novo', 'Em andamento', 'Em revisão', 'Concluído', 'Cancelado'];
+const CLOSED = ['Concluído', 'Cancelado'];
+const TYPES = ['Épico', 'História', 'Tarefa', 'Bug', 'Funcionalidade', 'Suporte'];
+const PRIORITIES = ['Crítica', 'Alta', 'Normal', 'Baixa'];
+const PRIO_RANK = { 'Crítica': 0, 'Alta': 1, 'Normal': 2, 'Baixa': 3 };
+const SPRINT_STATE = { planned: 'Planejada', active: 'Ativa', closed: 'Concluída' };
+const REL = {
+  blocks: { label: 'bloqueia', inv: 'é bloqueado por' },
+  relates: { label: 'relaciona-se com', inv: 'relaciona-se com' },
+  duplicates: { label: 'duplica', inv: 'é duplicado por' },
+};
+const VIEWS = [
+  ['painel', 'Painel'], ['lista', 'Lista'], ['board', 'Quadro'], ['backlog', 'Backlog e sprints'],
+  ['gantt', 'Gantt'], ['roadmap', 'Roadmap'], ['wiki', 'Wiki'], ['calendario', 'Calendário'],
+  ['relatorios', 'Relatórios'], ['admin', 'Administração'],
+];
+/* Cores das pessoas: todas dão 4,5:1 ou mais com texto branco (as iniciais) */
+const COLORS = ['#4338ca', '#0f766e', '#b45309', '#be123c', '#6d28d9', '#1d4ed8', '#3f6212'];
+const PX = 26; // largura de um dia no Gantt
+const PAGE = 150; // linhas por página na Lista
+const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/; // ids aceitos vindos de backups
+
+const $ = (s, root = document) => root.querySelector(s);
+const $$ = (s, root = document) => Array.from(root.querySelectorAll(s));
+const uid = () => {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+  return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+};
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const today = () => new Date().toLocaleDateString('en-CA'); // AAAA-MM-DD no fuso local
+const nowIso = () => new Date().toISOString();
+const localDay = (iso) => { const t = Date.parse(iso); return Number.isNaN(t) ? '' : new Date(t).toLocaleDateString('en-CA'); };
+const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+const diffDays = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5);
+const fmtDate = (d) => (d ? d.split('-').reverse().join('/') : '—');
+const fmtH = (h) => (Math.round(h * 100) / 100).toString().replace('.', ',') + 'h';
+const fmtN = (n) => (Math.round(n * 100) / 100).toString().replace('.', ',');
+const num = (v) => { const n = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
+const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const splitLabels = (s) => String(s || '').split(',').map((x) => x.trim()).filter(Boolean);
+const initials = (n) => String(n || '?').split(' ').filter(Boolean).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
+const slugIdx = (s) => Math.max(0, STATUSES.indexOf(s));
+const prioIdx = (p) => Math.max(0, PRIORITIES.indexOf(p));
+const emptyState = (msg) => `<div class="empty">${msg}</div>`;
+const timeAgo = (iso) => {
+  const s = (Date.now() - Date.parse(iso)) / 1000;
+  if (s < 60) return 'agora';
+  if (s < 3600) return `há ${Math.floor(s / 60)} min`;
+  if (s < 86400) return `há ${Math.floor(s / 3600)} h`;
+  return fmtDate(localDay(iso));
+};
+
+/* Markdown simples e seguro: escapa tudo antes de transformar */
+function inline(s) {
+  return s
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1<span class="sr"> (abre em nova aba)</span></a>');
+}
+function md(src) {
+  if (!src || !src.trim()) return '<p class="muted">Sem conteúdo.</p>';
+  const blocks = [];
+  const text = esc(src).replace(/```([\s\S]*?)```/g, (_, code) => {
+    blocks.push(`<pre><code>${code.trim()}</code></pre>`);
+    return `\u0000${blocks.length - 1}\u0000`;
+  });
+  let out = '';
+  let list = null;
+  const closeList = () => { if (list) { out += `</${list}>`; list = null; } };
+  for (const line of text.split('\n')) {
+    let m;
+    if ((m = line.match(/^(#{1,4})\s+(.*)/))) {
+      closeList();
+      const lvl = Math.min(6, m[1].length + 2);
+      out += `<h${lvl}>${inline(m[2])}</h${lvl}>`;
+    } else if ((m = line.match(/^\s*[-*]\s+(.*)/))) {
+      if (list !== 'ul') { closeList(); out += '<ul>'; list = 'ul'; }
+      out += `<li>${inline(m[1])}</li>`;
+    } else if ((m = line.match(/^\s*\d+\.\s+(.*)/))) {
+      if (list !== 'ol') { closeList(); out += '<ol>'; list = 'ol'; }
+      out += `<li>${inline(m[1])}</li>`;
+    } else if (!line.trim()) {
+      closeList();
+    } else if (line.startsWith('\u0000')) {
+      closeList();
+      out += line;
+    } else {
+      closeList();
+      out += `<p>${inline(line)}</p>`;
+    }
+  }
+  closeList();
+  return out.replace(/\u0000(\d+)\u0000/g, (_, i) => blocks[+i]);
+}
+
+/* ---------- Tema: claro por padrão; escuro se o sistema preferir, salvo a escolha do usuário ---------- */
+function currentTheme() {
+  const set = document.documentElement.dataset.theme;
+  if (set) return set;
+  return window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+function applyTheme(t) {
+  if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t;
+  else delete document.documentElement.dataset.theme;
+  const b = $('#btn-theme');
+  if (b) {
+    const dark = currentTheme() === 'dark';
+    b.textContent = dark ? 'Modo claro' : 'Modo escuro';
+    b.setAttribute('aria-pressed', String(dark));
+  }
+}
+function toggleTheme() {
+  const next = currentTheme() === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem(KEY_THEME, next); } catch (_) { /* sem armazenamento: vale só nesta aba */ }
+  applyTheme(next);
+}
+function initTheme() {
+  let saved = null;
+  try { saved = localStorage.getItem(KEY_THEME); } catch (_) { saved = null; }
+  applyTheme(saved);
+}
+
+/* ---------- Avisos não bloqueantes (substituem alert) ---------- */
+function toast(msg, opts = {}) {
+  const box = $('#toasts');
+  if (!box) return;
+  while (box.children.length >= 4) box.firstElementChild.remove();
+  const el = document.createElement('div');
+  el.className = 'toast' + (opts.error ? ' error' : '');
+  el.innerHTML = `<span class="grow">${esc(msg)}</span>${opts.action ? `<button type="button" class="small">${esc(opts.action.label)}</button>` : ''}`;
+  if (opts.action) {
+    el.querySelector('button').addEventListener('click', () => { el.remove(); opts.action.run(); });
+  }
+  box.appendChild(el);
+  setTimeout(() => el.remove(), opts.error ? 9000 : 5000);
+}
+const notify = (msg, action) => toast(msg, action ? { action } : {});
+const warn = (msg) => toast(msg, { error: true });
