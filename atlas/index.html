@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Atlas · Gestão de projetos e tarefas</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="logo">◆</span> Atlas</div>
+    <select id="sel-project" data-sel="project" title="Projeto"></select>
+    <select id="sel-me" data-sel="me" title="Usuário atual"></select>
+    <div class="grow"></div>
+    <button class="ghost" data-act="palette">Buscar <kbd>Ctrl K</kbd></button>
+    <button class="primary" data-act="new">+ Nova tarefa <kbd>C</kbd></button>
+  </header>
+
+  <div class="layout">
+    <nav class="side" id="side"></nav>
+    <main class="main" id="main"></main>
+  </div>
+
+  <div class="modal-wrap" id="modal">
+    <div class="modal" id="modal-box"></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
