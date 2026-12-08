@@ -15,12 +15,17 @@ function labelsHtml(labels) { return labels.map((l) => `<span class="label">${es
 function kpi(label, val, cls = '') {
   return `<div class="kpi ${cls}"><div class="kv">${val}</div><div class="kl">${label}</div></div>`;
 }
+/* Cor do projeto: a faixa e a chave usam --proj-1 a --proj-4, pela posição do projeto na lista (o projeto não tem campo de cor) */
+function projStyle(projectId) {
+  const idx = db.projects.findIndex((p) => p.id === projectId);
+  return idx < 0 ? '' : ` style="--proj:var(--proj-${(idx % 4) + 1})"`;
+}
 function dueTag(i) {
   if (!i.due) return '';
-  return `<span class="small ${isOverdue(i) ? 'late' : 'muted'}">${isOverdue(i) ? 'Atrasada · ' : ''}${fmtDate(i.due)}</span>`;
+  return `<span class="small ${isOverdue(i) ? 'late' : 'muted'}">${isOverdue(i) ? 'Atrasada: ' : ''}${fmtDate(i.due)}</span>`;
 }
 function rowIssue(i) {
-  return `<div class="row-i">
+  return `<div class="row-i"${projStyle(i.projectId)}>
       <span class="key">${esc(i.key)}</span>
       <span class="grow ellipsis">${issueLink(i)}</span>
       ${statusPill(i.status)}
@@ -33,7 +38,7 @@ function rowMove(i) {
   const opts = db.sprints
     .filter((s) => s.projectId === i.projectId && (s.state !== 'closed' || s.id === i.sprintId))
     .map((s) => `<option value="${esc(s.id)}" ${s.id === i.sprintId ? 'selected' : ''}>${esc(s.name)}${s.state === 'closed' ? ' (concluída)' : ''}</option>`).join('');
-  return `<div class="row-i drag" draggable="true" data-drag="${esc(i.id)}">
+  return `<div class="row-i drag" draggable="true" data-drag="${esc(i.id)}"${projStyle(i.projectId)}>
       <span class="key">${esc(i.key)}</span>
       <span class="grow ellipsis">${issueLink(i)}</span>
       ${i.points != null ? `<span class="pts">${fmtN(i.points)} pts</span>` : ''}
@@ -44,7 +49,7 @@ function rowMove(i) {
 }
 function cardIssue(i) {
   const pr = progressOf(i);
-  return `<article class="card-i drag" draggable="true" data-drag="${esc(i.id)}">
+  return `<article class="card-i drag" draggable="true" data-drag="${esc(i.id)}"${projStyle(i.projectId)}>
       <div class="ci-top"><span class="key">${esc(i.key)}</span>${prioTag(i.priority)}</div>
       <div class="ci-title">${issueLink(i)}</div>
       ${i.labels.length ? `<div class="labels">${labelsHtml(i.labels)}</div>` : ''}
@@ -68,8 +73,8 @@ function bars(rows) {
   const max = Math.max(1, ...rows.map((r) => r[1]));
   return rows.map(([label, val, cls]) => `<div class="bar-row">
       <span class="bl">${esc(label)}</span>
-      <div class="bar lg" role="img" aria-label="${esc(label)}: ${val}"><span class="${cls || ''}" style="width:${(val / max) * 100}%"></span></div>
-      <span class="bv">${val}</span></div>`).join('');
+      <div class="bar lg" role="img" aria-label="${esc(label)}: ${fmtN(val)}"><span class="${cls || ''}" style="width:${(val / max) * 100}%"></span></div>
+      <span class="bv">${fmtN(val)}</span></div>`).join('');
 }
 const optHtml = (arr, cur, empty) =>
   (empty === null ? '' : `<option value="">${esc(empty)}</option>`) +
@@ -122,7 +127,7 @@ function viewPainel() {
     const o = pi.filter(isOpen).length;
     const live = pi.filter((i) => i.status !== 'Cancelado' && !childrenOf(i.id).length);
     const pct = live.length ? Math.round(live.reduce((a, i) => a + i.done, 0) / live.length) : 0;
-    return `<button type="button" class="proj-card" data-act="select-project" data-id="${esc(p.id)}">
+    return `<button type="button" class="proj-card" data-act="select-project" data-id="${esc(p.id)}"${projStyle(p.id)}>
       <span class="key">${esc(p.key)}</span><strong>${esc(p.name)}</strong>
       <span class="muted small">${plural(o, 'tarefa aberta', 'tarefas abertas')} de ${pi.length}</span>
       <span class="bar" role="img" aria-label="${pct}% concluído"><span style="width:${pct}%"></span></span></button>`;
@@ -239,9 +244,15 @@ const SORTERS = {
   spent: (a, b) => spentOf(a.id) - spentOf(b.id),
   points: (a, b) => (a.points ?? 0) - (b.points ?? 0),
 };
+/* Nomes das ordenações, para o seletor do celular (os cabeçalhos da tabela usam os mesmos nomes) */
+const SORT_NOMES = { number: 'Chave', title: 'Título', type: 'Tipo', status: 'Status', priority: 'Prioridade', assignee: 'Responsável', due: 'Prazo', done: 'Progresso', spent: 'Tempo', points: 'Pontos' };
 function sortedIssues() {
-  const f = SORTERS[ui.sortKey] || SORTERS.number;
-  return filteredIssues().sort((a, b) => f(a, b) * ui.sortDir);
+  const f = (Object.prototype.hasOwnProperty.call(SORTERS, ui.sortKey) && SORTERS[ui.sortKey]) || SORTERS.number;
+  // Prazo: tarefa sem data fica no fim nos dois sentidos (senão ela subiria ao inverter a ordem)
+  return filteredIssues().sort((a, b) => {
+    if (ui.sortKey === 'due' && !!a.due !== !!b.due) return a.due ? -1 : 1;
+    return f(a, b) * ui.sortDir;
+  });
 }
 function viewLista() {
   const all = sortedIssues();
@@ -276,12 +287,17 @@ function viewLista() {
     <div class="toolbar" role="search">
       <label class="sr" for="f-q">Buscar na lista</label>
       <input id="f-q" type="search" placeholder="Buscar: texto ou campo:valor" value="${esc(ui.q)}" autocomplete="off">
+      <div class="sort-m">
+        <label for="sort-key">Ordenar por</label>
+        <select id="sort-key" data-filter="sortKey">${optHtml(Object.keys(SORTERS).map((k) => [k, SORT_NOMES[k]]), ui.sortKey, null)}</select>
+        <button type="button" class="ghost small" data-act="sort-dir" aria-label="Inverter a ordem (atual: ${ui.sortDir > 0 ? 'Crescente' : 'Decrescente'})">${ui.sortDir > 0 ? 'Crescente' : 'Decrescente'} <span aria-hidden="true">${ui.sortDir > 0 ? '▲' : '▼'}</span></button>
+      </div>
       <label class="sr" for="f-status">Status</label>
       <select id="f-status" data-filter="fStatus">${optHtml(STATUSES.map((s) => [s, s]), ui.fStatus, 'Todos os status')}</select>
-      <label class="sr" for="f-prio">Prioridade</label>
-      <select id="f-prio" data-filter="fPrio">${optHtml(PRIORITIES.map((s) => [s, s]), ui.fPrio, 'Todas as prioridades')}</select>
       <label class="sr" for="f-type">Tipo</label>
       <select id="f-type" data-filter="fType">${optHtml(TYPES.map((s) => [s, s]), ui.fType, 'Todos os tipos')}</select>
+      <label class="sr" for="f-prio">Prioridade</label>
+      <select id="f-prio" data-filter="fPrio">${optHtml(PRIORITIES.map((s) => [s, s]), ui.fPrio, 'Todas as prioridades')}</select>
       <label class="sr" for="f-who">Responsável</label>
       <select id="f-who" data-filter="fAssignee">${optHtml(db.users.filter((u) => u.active || u.id === ui.fAssignee).map((u) => [u.id, u.name]), ui.fAssignee, 'Todos os responsáveis')}<option value="none" ${ui.fAssignee === 'none' ? 'selected' : ''}>Sem responsável</option></select>
       <label class="sr" for="f-sprint">Sprint</label>
@@ -291,7 +307,7 @@ function viewLista() {
     </div>
     <p class="hint">Exemplos: <code>status:andamento resp:ana</code>, <code>is:atrasada</code>, <code>prio:alta label:api login</code></p>
     ${bulk}
-    <div class="table-wrap" tabindex="0" role="region" aria-label="Tarefas" aria-describedby="lista-count"><table class="tbl">
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Tarefas" aria-describedby="lista-count"><table class="tbl lista">
       <caption class="sr">Lista de tarefas. Use os botões dos títulos para abrir a tarefa.</caption>
       <thead><tr>
         <th scope="col" class="check"><label class="sr" for="sel-all">Selecionar todas desta página</label><input id="sel-all" type="checkbox" data-act="sel-all" ${allPageSel ? 'checked' : ''}></th>
@@ -299,18 +315,18 @@ function viewLista() {
       </tr></thead>
       <tbody>${shown.map((i) => {
         const pr = progressOf(i);
-        return `<tr data-id="${esc(i.id)}" class="${ui.sel.has(i.id) ? 'selected' : ''}">
+        return `<tr data-id="${esc(i.id)}" class="${ui.sel.has(i.id) ? 'selected' : ''}"${projStyle(i.projectId)}>
           <td class="check"><input type="checkbox" data-sel-issue="${esc(i.id)}" ${ui.sel.has(i.id) ? 'checked' : ''} aria-label="Selecionar ${esc(i.key)}"></td>
-          <td><span class="key">${esc(i.key)}</span></td>
-          <td>${esc(i.type)}</td>
-          <td class="title-cell">${i.parentId ? '<span class="muted">↳ </span>' : ''}${issueLink(i)} ${labelsHtml(i.labels)}</td>
-          <td>${statusPill(i.status)}</td>
-          <td>${prioTag(i.priority)}</td>
-          <td>${avatar(i.assigneeId)} ${esc(userName(i.assigneeId))}</td>
-          <td class="${isOverdue(i) ? 'late' : ''}">${fmtDate(i.due)}</td>
-          <td><span class="bar sm" role="img" aria-label="${pr}%"><span style="width:${pr}%"></span></span> ${pr}%</td>
-          <td>${fmtH(spentOf(i.id))}</td>
-          <td>${i.points == null ? '' : fmtN(i.points)}</td>${cfCols.map((f) => `<td>${esc(cfValue(i, f))}</td>`).join('')}
+          <td data-label="Chave"><span class="key">${esc(i.key)}</span></td>
+          <td data-label="Tipo">${esc(i.type)}</td>
+          <td class="title-cell" data-label="Título">${i.parentId ? '<span class="muted">↳ </span>' : ''}${issueLink(i)} ${labelsHtml(i.labels)}</td>
+          <td data-label="Status">${statusPill(i.status)}</td>
+          <td data-label="Prioridade">${prioTag(i.priority)}</td>
+          <td data-label="Responsável">${avatar(i.assigneeId)} ${esc(userName(i.assigneeId))}</td>
+          <td class="${isOverdue(i) ? 'late' : ''}" data-label="Prazo">${fmtDate(i.due)}</td>
+          <td data-label="Progresso"><span class="bar sm" role="img" aria-label="${pr}%"><span style="width:${pr}%"></span></span> ${pr}%</td>
+          <td data-label="Tempo">${fmtH(spentOf(i.id))}</td>
+          <td data-label="Pontos">${i.points == null ? '' : fmtN(i.points)}</td>${cfCols.map((f) => `<td data-label="${esc(f.name)}">${esc(cfValue(i, f))}</td>`).join('')}
         </tr>`;
       }).join('')}</tbody>
     </table>${all.length ? '' : emptyState('Nenhuma tarefa encontrada com esses filtros.')}</div>
@@ -414,22 +430,26 @@ function viewGantt() {
     const s = i.start || i.due;
     const e = i.due || i.start;
     const left = diffDays(min, s) * PX;
-    const w = (diffDays(s, e) + 1) * PX - 4;
+    const w = Math.max(8, (diffDays(s, e) + 1) * PX - 4);
+    const late = isOverdue(i);
+    const situacao = esc(i.status) + (late ? ', atrasada' : '');
     const pr = progressOf(i);
     return `<div class="grow-row">
       <div class="g-label"><span class="key">${esc(i.key)}</span> ${issueLink(i)}</div>
       <div class="g-track" style="width:${days * PX}px">
-        <div class="g-bar st${slugIdx(i.status)}" style="left:${left}px;width:${Math.max(8, w)}px" title="${esc(i.key)} · ${esc(i.title)} (${pr}%)">
-          <button type="button" data-act="open" data-id="${esc(i.id)}" aria-label="${esc(i.key)} ${esc(i.title)}, ${pr}%"></button><span style="width:${pr}%"></span>
-        </div>
+        <div class="g-bar st${slugIdx(i.status)}" style="left:${left}px;width:${w}px" title="${esc(i.key)} · ${esc(i.title)} · ${situacao} (${pr}%)">
+          <button type="button" data-act="open" data-id="${esc(i.id)}" aria-label="${esc(i.key)} ${esc(i.title)}, ${situacao}, ${pr}%"></button><span style="width:${pr}%"></span>
+        </div>${late ? `<span class="g-late" style="left:${left + w + 4}px" aria-hidden="true"></span>` : ''}
       </div></div>`;
   }).join('');
+  const legenda = `<ul class="g-legend" aria-label="Legenda do Gantt">${STATUSES.map((s, k) => `<li><span class="g-bar st${k}" aria-hidden="true"></span>${esc(s)}</li>`).join('')}<li><span class="g-late" aria-hidden="true"></span>Atrasada</li><li><span class="g-bar prog" aria-hidden="true"><span style="width:60%"></span></span>Trecho cheio: progresso</li></ul>`;
   return `<div class="page-title"><h1>Gantt</h1><span class="muted">${fmtDate(min)} → ${fmtDate(max)}</span></div>
+    ${legenda}
     <div class="gantt">
       <div class="g-head"><div class="g-label"><strong>Tarefa</strong></div><div class="g-days">${head}</div></div>
       <div style="position:relative">
         ${rows}
-        ${todayLeft >= 0 && todayLeft <= days * PX ? `<div class="g-today" style="left:${todayLeft + 300}px" aria-hidden="true"></div>` : ''}
+        ${todayLeft >= 0 && todayLeft <= days * PX ? `<div class="g-today" style="left:calc(var(--g-label-w, 300px) + ${todayLeft}px)" aria-hidden="true"></div>` : ''}
       </div>
     </div>`;
 }

@@ -163,7 +163,7 @@ function viewReports() {
       ${velocity.length ? bars(velocity.map(([n, v]) => [n, v, 'st3'])) : '<p class="muted">Conclua uma sprint para ver a velocidade (pontos concluídos).</p>'}
     </section>
     <section class="card" aria-labelledby="r-people" style="margin-top:14px"><h3 id="r-people">Carga por pessoa</h3>
-      ${peopleRows ? `<table class="tbl small"><caption class="sr">Carga por pessoa</caption><thead><tr><th scope="col">Pessoa</th><th scope="col">Abertas</th><th scope="col">Pontos abertos</th><th scope="col">Horas registradas</th></tr></thead><tbody>${peopleRows}</tbody></table>` : '<p class="muted">Sem dados.</p>'}
+      ${peopleRows ? `<div class="table-wrap"><table class="tbl small pessoas"><caption class="sr">Carga por pessoa</caption><thead><tr><th scope="col">Pessoa</th><th scope="col">Abertas</th><th scope="col">Pontos abertos</th><th scope="col">Horas registradas</th></tr></thead><tbody>${peopleRows}</tbody></table></div>` : '<p class="muted">Sem dados.</p>'}
     </section>
     <section class="card" aria-labelledby="r-burn" style="margin-top:14px"><div class="row" style="margin-bottom:10px"><h3 id="r-burn" style="margin:0">Burndown</h3><div class="grow"></div>
       ${rs ? `<label class="sr" for="rep-sprint">Sprint do burndown</label><select id="rep-sprint" data-rep="sprint">${optHtml(sprints.map((s) => [s.id, s.name]), rs.id, null)}</select>` : ''}</div>
@@ -203,7 +203,7 @@ function burndownSvg(sp) {
       <line x1="${pad}" y1="${pad}" x2="${pad}" y2="${H - pad}" class="axis"/>
       <polyline points="${ideal}" class="ideal"/>
       <polyline points="${actual}" class="actual"/>
-      <text x="4" y="${Y(b.total) + 4}" class="lbl">${b.total}</text>
+      <text x="${pad + 6}" y="${Y(b.total) - 8}" class="lbl">${fmtN(b.total)}</text>
       <text x="${pad}" y="${H - 8}" class="lbl">${fmtDate(sp.start)}</text>
       <text x="${W - pad}" y="${H - 8}" text-anchor="end" class="lbl">${fmtDate(sp.end)}</text>
     </svg>

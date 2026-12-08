@@ -181,7 +181,7 @@ function issueModalHtml(i) {
         <div class="crumb">${esc(p ? p.name : '')}${i.parentId && issue(i.parentId) ? ` · Tarefa pai: ${refLink(issue(i.parentId))}` : ''}</div>
 
         <h4>Descrição</h4>
-        ${label('Texto (Markdown)', `<textarea data-field="description" data-id="${esc(i.id)}" rows="6" placeholder="Descreva a tarefa">${esc(i.description)}</textarea>`)}
+        ${label('Texto (Markdown)', `<textarea data-field="description" data-id="${esc(i.id)}" rows="4" placeholder="Descreva a tarefa">${esc(i.description)}</textarea>`)}
         <div class="md">${md(i.description)}</div>
 
         <h4>Subtarefas (${kidsDone}/${kids.length})</h4>
@@ -201,8 +201,8 @@ function issueModalHtml(i) {
         </div>
 
         <h4>Tempo registrado · ${fmtH(spent)}</h4>
-        ${times.length ? `<div class="table-wrap"><table class="tbl small"><caption class="sr">Lançamentos de tempo</caption><tbody>${times.map((t) => `<tr>
-            <td>${fmtDate(t.date)}</td><td class="wrap-cell">${esc(userName(t.userId))}</td><td>${fmtH(t.hours)}</td><td class="wrap-cell">${esc(t.comment)}</td>
+        ${times.length ? `<div class="table-wrap"><table class="tbl small tempo"><caption class="sr">Lançamentos de tempo</caption><thead><tr><th scope="col">Data</th><th scope="col">Pessoa</th><th scope="col">Horas</th><th scope="col">Comentário</th><th scope="col"><span class="sr">Ação</span></th></tr></thead><tbody>${times.map((t) => `<tr>
+            <td>${fmtDate(t.date)}</td><td>${esc(userName(t.userId))}</td><td>${fmtH(t.hours)}</td><td class="wrap-cell comentario">${esc(t.comment)}</td>
             <td><button type="button" class="ghost small danger" data-act="rm-time" data-id="${esc(i.id)}" data-tid="${esc(t.id)}" aria-label="Remover lançamento de ${fmtH(t.hours)} em ${fmtDate(t.date)}">Remover</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted small">Nenhum tempo registrado.</p>'}
         <div class="inline">
           <label class="field" style="max-width:110px"><span>Horas</span><input id="t-h" type="number" step="0.25" min="0" value="${esc(d['t-h'] || '')}"></label>

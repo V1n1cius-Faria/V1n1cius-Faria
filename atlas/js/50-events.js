@@ -147,6 +147,7 @@ document.addEventListener('click', (e) => {
       if (ui.sortKey === el.dataset.key) ui.sortDir *= -1;
       else { ui.sortKey = el.dataset.key; ui.sortDir = 1; }
       return render();
+    case 'sort-dir': ui.sortDir *= -1; return render();
     case 'clear-filters':
       Object.assign(ui, { q: '', fStatus: '', fPrio: '', fType: '', fAssignee: '', fSprint: '', page: 1 });
       return render();
@@ -662,6 +663,22 @@ window.addEventListener('storage', (e) => {
   pendingRaw = null; // os dados salvos agora são legíveis
   if (document.activeElement && document.activeElement.matches && document.activeElement.matches('input, textarea, select')) remotePending = true;
   else render();
+});
+// Gantt: a barra focada por Tab fica inteira na parte visível (entre a coluna de tarefas presa e a borda direita).
+// O navegador só rola quando a barra some por completo, então uma barra que aparece só em parte ficaria assim
+document.addEventListener('focusin', (e) => {
+  const barra = e.target && e.target.closest ? e.target.closest('.g-track > *') : null;
+  const g = barra ? barra.closest('.gantt') : null;
+  const coluna = g && g.querySelector('.grow-row .g-label');
+  // só o foco por teclado rola o Gantt: o clique com o mouse não pode mudar a rolagem (a barra já abre a tarefa pelo clique)
+  if (!coluna || !e.target.matches(':focus-visible')) return;
+  const b = barra.getBoundingClientRect();
+  const ini = coluna.getBoundingClientRect().right + 8; // borda da coluna mais uma folga
+  const fim = g.getBoundingClientRect().left + g.clientLeft + g.clientWidth - 8; // borda direita visível
+  const cabe = b.width <= fim - ini;
+  // barra que cabe aparece inteira; a que não cabe mostra o começo
+  if (b.left < ini || (!cabe && b.right > fim)) g.scrollLeft += b.left - ini;
+  else if (b.right > fim) g.scrollLeft += b.right - fim;
 });
 document.addEventListener('focusout', (e) => {
   if (e.target && e.target.dataset && e.target.dataset.wbody !== undefined) wikiEditId = null; // ao sair da wiki, a próxima digitação vira outro desfazer

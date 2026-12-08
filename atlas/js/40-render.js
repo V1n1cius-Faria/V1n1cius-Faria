@@ -30,6 +30,20 @@ function sanitizeUi() {
   if (ui.project !== 'all' && !proj(ui.project)) ui.project = 'all';
 }
 
+/* Gantt: ao abrir a visão, o trecho de hoje fica no centro da faixa; ao redesenhar a mesma visão, a rolagem horizontal fica onde estava */
+function prendeGantt(esquerda) {
+  const g = $('#main .gantt');
+  const hoje = $('#main .g-today');
+  if (!g) return;
+  if (esquerda != null) g.scrollLeft = esquerda;
+  else if (hoje) {
+    // a coluna de tarefas (sticky) cobre o começo da faixa: o centro da parte visível fica em (largura + coluna) / 2
+    const coluna = g.querySelector('.g-label');
+    const colunaW = coluna ? coluna.offsetWidth : 0;
+    g.scrollLeft = Math.max(0, hoje.offsetLeft - (g.clientWidth + colunaW) / 2);
+  }
+}
+
 function render() {
   sanitizeUi();
   const main = $('#main');
@@ -39,11 +53,15 @@ function render() {
   const fallbackId = ui.focusFallback; // campo que recebe o foco se o controle atual sumir (ex.: lançamento de tempo removido)
   ui.focusFallback = null;
   const sel = inApp && active && typeof active.selectionStart === 'number' ? [active.selectionStart, active.selectionEnd] : null;
-  const scroll = main.dataset.view === ui.view ? main.scrollTop : 0;
+  const mesmaVisao = main.dataset.view === ui.view;
+  const scroll = mesmaVisao ? main.scrollTop : 0;
+  const gantt = mesmaVisao ? main.querySelector('.gantt') : null;
+  const ganttEsquerda = gantt ? gantt.scrollLeft : null;
   renderChrome();
   main.innerHTML = VIEW_FN[ui.view]();
   main.dataset.view = ui.view;
   main.scrollTop = scroll;
+  if (ui.view === 'gantt') prendeGantt(ganttEsquerda);
   renderModal();
   if (ui.focusPending) {
     ui.focusPending = false;
