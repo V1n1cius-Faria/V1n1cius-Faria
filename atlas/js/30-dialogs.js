@@ -205,7 +205,7 @@ function issueModalHtml(i) {
             <td>${fmtDate(t.date)}</td><td>${esc(userName(t.userId))}</td><td>${fmtH(t.hours)}</td><td class="wrap-cell comentario">${esc(t.comment)}</td>
             <td><button type="button" class="ghost small danger" data-act="rm-time" data-id="${esc(i.id)}" data-tid="${esc(t.id)}" aria-label="Remover lançamento de ${fmtH(t.hours)} em ${fmtDate(t.date)}">Remover</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted small">Nenhum tempo registrado.</p>'}
         <div class="inline">
-          <label class="field" style="max-width:110px"><span>Horas</span><input id="t-h" type="number" step="0.25" min="0" value="${esc(d['t-h'] || '')}"></label>
+          <label class="field" style="max-width:110px"><span>Horas</span><input id="t-h" type="text" inputmode="decimal" autocomplete="off" placeholder="ex.: 1,5" value="${esc(d['t-h'] || '')}"></label>
           <label class="field" style="max-width:160px"><span>Data</span><input id="t-d" type="date" value="${esc(d['t-d'] || today())}"></label>
           <label class="field"><span>Comentário</span><input id="t-c" value="${esc(d['t-c'] || '')}"></label>
           <button type="button" class="ghost" data-act="add-time" data-id="${esc(i.id)}">Registrar tempo</button>
@@ -238,8 +238,8 @@ function issueModalHtml(i) {
           ${label('Prazo', `<input type="date" data-field="due" data-id="${esc(i.id)}" value="${esc(i.due)}">`)}
         </div>
         <div class="field-row">
-          ${label('Estimativa (horas)', `<input type="number" step="0.25" min="0" data-field="estimate" data-id="${esc(i.id)}" value="${i.estimate}">`)}
-          ${label('Pontos', `<input type="number" step="1" min="0" data-field="points" data-id="${esc(i.id)}" value="${i.points ?? ''}">`)}
+          ${label('Estimativa (horas)', `<input type="text" inputmode="decimal" data-field="estimate" data-id="${esc(i.id)}" value="${i.estimate}">`)}
+          ${label('Pontos', `<input type="text" inputmode="decimal" data-field="points" data-id="${esc(i.id)}" value="${i.points ?? ''}">`)}
         </div>
         ${fieldsOf(i.projectId).map((fl) => label(esc(fl.name), cfControl(fl, i.custom && i.custom[fl.id], `data-cf="${esc(fl.id)}" data-id="${esc(i.id)}"`))).join('')}
         ${label(`Progresso: <span data-progress-label>${pr}%</span>${hasKids ? ' (vem das subtarefas)' : ''}`, `<input type="range" min="0" max="100" data-field="done" data-id="${esc(i.id)}" value="${pr}" ${hasKids ? 'disabled' : ''} aria-describedby="prog-note">`)}
@@ -272,8 +272,8 @@ function newIssueHtml(d) {
         ${f('Rótulos (separados por vírgula)', `<input name="labels" value="${esc(d.labels || '')}" placeholder="frontend, urgente">`)}
         ${f('Início', `<input type="date" name="start" value="${esc(d.start || '')}">`)}
         ${f('Prazo', `<input type="date" name="due" value="${esc(d.due || '')}">`)}
-        ${f('Estimativa (horas)', `<input type="number" step="0.25" min="0" name="estimate" value="${esc(d.estimate || '')}">`)}
-        ${f('Pontos', `<input type="number" step="1" min="0" name="points" value="${esc(d.points || '')}">`)}
+        ${f('Estimativa (horas)', `<input type="text" inputmode="decimal" name="estimate" value="${esc(d.estimate || '')}">`)}
+        ${f('Pontos', `<input type="text" inputmode="decimal" name="points" value="${esc(d.points || '')}">`)}
         ${fieldsOf(pid).map((fl) => f(esc(fl.name), cfControl(fl, d['cf_' + fl.id], `name="cf_${esc(fl.id)}"`))).join('')}
       </div>
       <div><button class="primary" type="submit">Criar tarefa</button></div>

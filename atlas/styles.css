@@ -449,7 +449,7 @@ section[aria-labelledby="h-soon"] .row-i .link-btn, section[aria-labelledby="h-m
 .form-inline label { display: flex; flex-direction: column; gap: 4px; font-size: inherit; color: var(--text-muted); }
 .form-inline .field > span { font-size: 12px; }
 .form-inline > button { height: 35px; }
-.form-inline input[name=name] { flex: 1; min-width: 180px; }
+.form-inline input[name=name] { flex: 1; min-width: min(180px, 100%); }
 .sprint.active { border-color: var(--accent); }
 .sprint.closed { background: var(--surface-2); }
 .sprint.closed .stack { opacity: .85; }

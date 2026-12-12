@@ -4,7 +4,6 @@
 let db = null;
 let IX = null; // índices derivados; são descartados a cada alteração
 const undoStack = [];
-let saveFailed = false;
 let pendingRaw = null; // dados ilegíveis sem cópia: enquanto existirem, nada é gravado por cima deles
 const ui = {
   project: 'all', view: 'painel', q: '', fStatus: '', fPrio: '', fType: '', fAssignee: '', fSprint: '',
@@ -139,12 +138,16 @@ function normalizeDb(raw) {
   });
   const pids = new Set(d.projects.map((p) => p.id));
   const firstProj = d.projects.length ? d.projects[0].id : null;
+  // sem nenhum projeto, as tarefas e o resto não teriam onde ficar: o backup é recusado em vez de descartar tudo em silêncio
+  if (!firstProj && ['issues', 'sprints', 'versions', 'fields', 'wiki'].some((k) => rows(raw[k]).length)) return null;
   const pref = (v) => { const x = sid(v); return pids.has(x) ? x : firstProj; };
 
   d.sprints = firstProj ? rows(raw.sprints).map((s) => ({
     id: s.id, projectId: pref(s.projectId), name: String(s.name || 'Sprint').slice(0, 80),
     start: isDay(s.start) ? s.start : today(), end: isDay(s.end) ? s.end : today(),
     state: oneOf(s.state, ['planned', 'active', 'closed'], 'planned'),
+    carried: Array.isArray(s.carried) ? s.carried.map((x) => sid(x)).filter(Boolean).slice(0, 500) : [], // tarefas abertas que saíram ao concluir a sprint
+    closedOn: isDay(s.closedOn) ? s.closedOn : null,
   })) : [];
   const activeByProj = new Set();
   d.sprints.forEach((s) => { // no máximo uma sprint ativa por projeto
@@ -302,10 +305,7 @@ function persist(data) {
   if (pendingRaw != null) { // dados ilegíveis ainda sem cópia: copia antes de gravar por cima
     const bk = backupUnreadable(pendingRaw);
     if (!bk) {
-      if (!saveFailed) {
-        saveFailed = true;
-        warn('Não foi possível salvar: não há espaço para copiar os dados ilegíveis. Libere espaço e recarregue a página.');
-      }
+      avisarFalhaAoSalvar('Não foi possível salvar: não há espaço para copiar os dados ilegíveis. Libere espaço e recarregue a página.');
       return false;
     }
     pendingRaw = null;
@@ -313,17 +313,19 @@ function persist(data) {
   }
   try {
     localStorage.setItem(KEY, JSON.stringify(data));
-    saveFailed = false;
     return true;
   } catch (_) {
-    if (!saveFailed) {
-      saveFailed = true;
-      warn('Não foi possível salvar: o armazenamento do navegador está cheio ou indisponível. Exporte um backup em JSON e apague dados antigos (por exemplo, páginas da wiki).');
-    }
+    avisarFalhaAoSalvar('Não foi possível salvar: o armazenamento do navegador está cheio ou indisponível. Exporte um backup em JSON e apague dados antigos (por exemplo, páginas da wiki).');
     return false;
   }
 }
-function save() { IX = null; persist(db); }
+/* Cada gravação que falha avisa de novo, mas o mesmo aviso não se empilha enquanto ainda está na tela */
+function avisarFalhaAoSalvar(msg) {
+  const box = $('#toasts');
+  if (box && [...box.children].some((el) => el.textContent === msg)) return;
+  warn(msg);
+}
+function save() { IX = null; return persist(db); }
 
 /* Desfazer: guarda uma cópia antes de cada alteração de dados (até 25). */
 function snapshot(label) {
@@ -342,9 +344,9 @@ function undo() {
 function commit(fn, label = 'alteração', undoable = false) {
   IX = null;
   if (fn) { snapshot(label); fn(); }
-  save();
+  const salvou = save();
   render();
-  if (undoable) notify(`${label.charAt(0).toUpperCase() + label.slice(1)}.`, { label: 'Desfazer', run: undo });
+  if (undoable && salvou) notify(`${label.charAt(0).toUpperCase() + label.slice(1)}.`, { label: 'Desfazer', run: undo });
 }
 function logAct(i, text) {
   db.activity.unshift({ id: uid(), issueId: i.id, projectId: i.projectId, userId: db.meId, text, at: nowIso() });

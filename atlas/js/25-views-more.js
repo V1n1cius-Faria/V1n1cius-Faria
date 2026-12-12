@@ -171,7 +171,8 @@ function viewReports() {
     </section>`;
 }
 function burndown(sp) {
-  const items = db.issues.filter((i) => i.sprintId === sp.id);
+  const levadas = new Set(sp.carried || []); // tarefas abertas que saíram ao concluir a sprint continuam no gráfico
+  const items = db.issues.filter((i) => i.sprintId === sp.id || levadas.has(i.id));
   const unit = (i) => i.points ?? 1;
   const total = items.reduce((a, i) => a + unit(i), 0);
   const days = Math.max(1, diffDays(sp.start, sp.end) + 1);
@@ -179,7 +180,7 @@ function burndown(sp) {
   const pts = [];
   for (let d = 0; d < days; d++) {
     const day = addDays(sp.start, d);
-    if (day > t) { pts.push(null); continue; }
+    if (day > t || (sp.closedOn && day > sp.closedOn)) { pts.push(null); continue; } // depois de concluída, a sprint não tem mais pontos
     const remaining = items.reduce((a, i) => {
       const closedBy = CLOSED.includes(i.status) && (i.closedAt ? localDay(i.closedAt) : '0000') <= day;
       return a + (closedBy ? 0 : unit(i));
@@ -264,7 +265,7 @@ function viewAdmin() {
       <section class="card" aria-labelledby="a-people"><h3 id="a-people">Pessoas</h3>
         <ul class="rows" style="list-style:none;padding:0;margin:0">${userRows}</ul>
         <form class="form-inline" data-form="user" style="margin-top:12px" aria-label="Nova pessoa">
-          <label class="field" style="flex:1"><span>Nome</span><input name="name" required></label>
+          <label class="field" style="flex:1 1 200px"><span>Nome</span><input name="name" required></label>
           <button class="primary" type="submit">Adicionar pessoa</button>
         </form>
       </section>

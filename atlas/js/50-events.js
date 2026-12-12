@@ -34,11 +34,16 @@ function requestOpen(id) {
   openModal({ type: 'issue', id });
 }
 
+/* Horas, estimativa e pontos são campos de texto (para aceitar a vírgula): só números sem sinal, como "1,5" */
+const NUMERO_DIGITADO = /^\d+([.,]\d+)?$/;
+const MSG_NUMERO = 'Use números maiores ou iguais a zero, por exemplo 1,5.';
+const MSG_DATA_INCOMPLETA = 'Data inválida ou incompleta: o campo não foi salvo. Corrija a data ou apague o conteúdo.';
 /* Cria a tarefa a partir do formulário (modal ou atalho C) */
 function createIssueFromForm(d) {
   const title = (d.title || '').trim();
   if (!title) { warn('Informe um título para a tarefa.'); return; }
   if (d.start && d.due && d.start > d.due) { warn('A data de início não pode ser depois do prazo.'); return; }
+  for (const k of ['estimate', 'points']) { const v = String(d[k] ?? '').trim(); if (v && !NUMERO_DIGITADO.test(v)) { warn(MSG_NUMERO); return; } } // antes, o navegador recusava "-3"; agora o aviso é o mesmo nas duas telas
   const p = proj(d.projectId);
   if (!p) { warn('Selecione um projeto.'); return; }
   const back = lastKey;
@@ -72,7 +77,10 @@ async function sprintClose(id) {
   if (!sprint(id)) { warn('Esta sprint foi removida em outra aba enquanto você confirmava.'); return; }
   commit(() => { // busca de novo: outra aba pode ter salvado enquanto o diálogo estava aberto
     const cur = sprint(id);
-    db.issues.filter((i) => i.sprintId === id && isOpen(i)).forEach((i) => { i.sprintId = null; logAct(i, `voltou ao backlog ao concluir ${cur.name}`); });
+    const abertas = db.issues.filter((i) => i.sprintId === id && isOpen(i));
+    cur.carried = abertas.map((i) => i.id); // o burndown desta sprint continua contando essas tarefas
+    cur.closedOn = today();
+    abertas.forEach((i) => { i.sprintId = null; logAct(i, `voltou ao backlog ao concluir ${cur.name}`); });
     cur.state = 'closed';
   }, `sprint concluída (${s.name})`, true);
 }
@@ -206,8 +214,9 @@ document.addEventListener('click', (e) => {
     }
     case 'add-time': {
       const i = issue(id);
-      const h = num($('#t-h').value);
-      if (h <= 0) { warn('Informe a quantidade de horas.'); return; }
+      const bruto = $('#t-h').value.trim(); // campo de texto: aceita vírgula ("1,5") e ponto ("1.5")
+      const h = num(bruto);
+      if (!NUMERO_DIGITADO.test(bruto) || h <= 0) { warn('Informe a quantidade de horas, por exemplo 1,5.'); return; }
       const date = $('#t-d').value || today();
       const comment = $('#t-c').value.trim().slice(0, 500);
       ui.drafts['t-h'] = ''; ui.drafts['t-c'] = '';
@@ -333,17 +342,26 @@ document.addEventListener('click', (e) => {
     case 'cf-opts': {
       const fl = db.fields.find((x) => x.id === id);
       if (!fl || fl.type !== 'list') return;
-      askText({ title: `Opções de ${fl.name}`, label: 'Opções, separadas por vírgula', value: fl.options.join(', '), ok: 'Salvar' }).then((txt) => {
+      askText({ title: `Opções de ${fl.name}`, label: 'Opções, separadas por vírgula', value: fl.options.join(', '), ok: 'Salvar' }).then(async (txt) => {
         if (!txt) return;
         const options = parseOptions(txt);
         if (!options.length) { warn('Informe pelo menos uma opção.'); return; }
         const cur = db.fields.find((x) => x.id === id); // busca de novo: outra aba pode ter mudado os campos
         if (!cur) return;
+        // valores que saem da lista são apagados das tarefas: antes, avisa quantas tarefas perdem o valor (como em "Excluir campo")
+        const saem = (f) => db.issues.filter((i) => i.projectId === f.projectId && i.custom && f.id in i.custom && !options.includes(String(i.custom[f.id])));
+        const afetadas = saem(cur).length;
+        if (afetadas) {
+          const ok = await ask({ title: 'Retirar opções?', message: `${plural(afetadas, 'tarefa perderá', 'tarefas perderão')} o valor de "${cur.name}", porque a opção usada saiu da lista. É possível desfazer logo em seguida.`, ok: 'Salvar opções', danger: true });
+          if (!ok) return;
+        }
+        const atual = db.fields.find((x) => x.id === id); // de novo: o diálogo de confirmação pode ter ficado aberto
+        if (!atual) return;
         commit(() => {
-          cur.options = options;
-          // valores que saíram da lista são apagados das tarefas, para não ficarem órfãos
-          db.issues.forEach((i) => { if (i.projectId === cur.projectId && i.custom && cur.id in i.custom && !options.includes(String(i.custom[cur.id]))) delete i.custom[cur.id]; });
-        }, 'opções do campo alteradas', true);
+          const apagar = saem(atual);
+          atual.options = options;
+          apagar.forEach((i) => { delete i.custom[atual.id]; });
+        }, `opções do campo alteradas${afetadas ? ` (${plural(afetadas, 'valor apagado', 'valores apagados')} das tarefas)` : ''}`, true);
       });
       return;
     }
@@ -447,7 +465,8 @@ document.addEventListener('submit', (e) => {
   }
 });
 
-document.addEventListener('change', (e) => {
+/* Mudança de campo (filtros, edição de tarefa, administração). Também chamada ao sair de um campo de data. */
+function onChange(e) {
   const el = e.target;
   const ds = el.dataset;
   if (ds.sel) {
@@ -496,6 +515,8 @@ document.addEventListener('change', (e) => {
       if (field === 'projectId') { if (val !== i.projectId) { const pn = proj(val)?.name; ask({ title: 'Mover tarefa?', message: `${i.key} passará para o projeto ${pn}, com nova chave, e perderá sprint, versão, tarefa pai e os campos que o novo projeto não tem.`, ok: 'Mover' }).then((ok) => { const cur = issue(iid); if (ok && cur) commit(() => moveToProject(cur, val), 'tarefa movida de projeto', true); else render(); }); } return; }
       if (field === 'done') { commit(() => applyField(i, 'done', val), 'progresso alterado'); return; }
       const labels = { title: 'título alterado', description: 'descrição alterada', status: 'status alterado', priority: 'prioridade alterada', type: 'tipo alterado', assigneeId: 'responsável alterado', sprintId: 'sprint alterada', versionId: 'versão alterada', parentId: 'tarefa pai alterada', labels: 'rótulos alterados', start: 'início alterado', due: 'prazo alterado', estimate: 'estimativa alterada', points: 'pontos alterados' };
+      if ((field === 'start' || field === 'due') && val === (i[field] || '')) return; // data igual à gravada: nada a salvar
+      if ((field === 'estimate' || field === 'points') && String(val).trim() !== '' && !NUMERO_DIGITADO.test(String(val).trim())) { warn(MSG_NUMERO); return render(); } // volta ao valor gravado
       commit(() => applyField(i, field, val), labels[field] || 'alteração');
     };
     later(apply);
@@ -540,6 +561,11 @@ document.addEventListener('change', (e) => {
     if (file.size > 20 * 1024 * 1024) { warn('Arquivo grande demais (mais de 20 MB).'); return; }
     file.text().then(importText).catch(() => warn('Não foi possível ler o arquivo.'));
   }
+}
+document.addEventListener('change', (e) => {
+  const alvo = e.target;
+  if (alvo && alvo.type === 'date' && alvo.dataset && alvo.dataset.field) return; // data do detalhe: o Chrome dispara change a cada segmento; grava-se quando o foco sai (ver focusout)
+  onChange(e);
 });
 
 document.addEventListener('input', (e) => {
@@ -576,7 +602,32 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     return undo();
   }
-  if (e.key === 'Escape' && ui.modal) { e.preventDefault(); closeModal(); return; }
+  if (e.key === 'Escape' && ui.modal) {
+    e.preventDefault();
+    const ativo = document.activeElement; // data digitada no detalhe é gravada ao sair do campo, antes de o diálogo fechar
+    if (ativo && ativo.type === 'date' && ativo.dataset && ativo.dataset.field) ativo.blur();
+    closeModal(); return;
+  }
+  if ((e.key === 'Tab' || e.key === 'Enter') && e.target && e.target.type === 'date' && e.target.dataset && e.target.dataset.field) {
+    // data do detalhe: Enter e Tab gravam o que foi digitado. O Tab leva o foco ao campo seguinte, porque o Chrome
+    // mandaria o foco para o ícone do calendário, que está dentro do próprio campo (e não sairia dele).
+    const campo = e.target;
+    if (campo.validity && campo.validity.badInput) { // data incompleta ou inválida (ex.: 31/02): não grava, e o foco fica no campo
+      e.preventDefault();
+      warn(MSG_DATA_INCOMPLETA);
+      return;
+    }
+    onChange({ target: campo });
+    if (e.key === 'Enter') return;
+    e.preventDefault();
+    const pos = $$(FOCUSABLE, $('#modal-box') || document).indexOf(campo);
+    const dir = e.shiftKey ? -1 : 1;
+    setTimeout(() => { // a gravação roda antes deste passo e redesenha o diálogo; o foco vai para o campo vizinho nele
+      const agora = $$(FOCUSABLE, $('#modal-box') || document);
+      if (agora.length) agora[(pos + dir + agora.length) % agora.length].focus();
+    }, 0);
+    return;
+  }
   if (e.key === 'Tab' && ui.modal) { trapTab(e); return; }
   if (e.target.id === 'pal-q') {
     if (e.key === 'Enter') {
@@ -682,6 +733,14 @@ document.addEventListener('focusin', (e) => {
 });
 document.addEventListener('focusout', (e) => {
   if (e.target && e.target.dataset && e.target.dataset.wbody !== undefined) wikiEditId = null; // ao sair da wiki, a próxima digitação vira outro desfazer
+  const campo = e.target;
+  if (campo && campo.type === 'date' && campo.dataset && campo.dataset.field) { // data do detalhe: grava quando o foco realmente sai do campo
+    setTimeout(() => {
+      if (document.activeElement === campo) return; // o foco continua no campo: não é uma saída
+      if (campo.validity && campo.validity.badInput) { warn(MSG_DATA_INCOMPLETA); return; }
+      onChange({ target: campo });
+    }, 0);
+  }
   if (!remotePending) return;
   remotePending = false;
   setTimeout(render, 0);
