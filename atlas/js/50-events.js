@@ -37,6 +37,9 @@ function requestOpen(id) {
 /* Horas, estimativa e pontos são campos de texto (para aceitar a vírgula): só números sem sinal, como "1,5" */
 const NUMERO_DIGITADO = /^\d+([.,]\d+)?$/;
 const MSG_NUMERO = 'Use números maiores ou iguais a zero, por exemplo 1,5.';
+/* Limite de horas por lançamento: acima dele o lançamento é recusado com aviso, sem gravar */
+const LIMITE_HORAS = 999;
+const MSG_LIMITE_HORAS = `O limite é de ${LIMITE_HORAS} horas por lançamento. Informe até ${LIMITE_HORAS}, ou divida o tempo em mais de um lançamento.`;
 const MSG_DATA_INCOMPLETA = 'Data inválida ou incompleta: o campo não foi salvo. Corrija a data ou apague o conteúdo.';
 /* Cria a tarefa a partir do formulário (modal ou atalho C) */
 function createIssueFromForm(d) {
@@ -226,11 +229,12 @@ document.addEventListener('click', (e) => {
       const bruto = $('#t-h').value.trim(); // campo de texto: aceita vírgula ("1,5") e ponto ("1.5")
       const h = num(bruto);
       if (!NUMERO_DIGITADO.test(bruto) || h <= 0) { warn('Informe a quantidade de horas, por exemplo 1,5.'); return; }
+      if (h > LIMITE_HORAS) { warn(MSG_LIMITE_HORAS); return; } // recusa sem gravar: o valor digitado fica no campo para corrigir
       const date = $('#t-d').value || today();
       const comment = $('#t-c').value.trim().slice(0, 500);
       ui.drafts['t-h'] = ''; ui.drafts['t-c'] = '';
       return commit(() => {
-        db.time.push({ id: uid(), issueId: i.id, userId: db.meId, hours: Math.min(h, 999), date, comment });
+        db.time.push({ id: uid(), issueId: i.id, userId: db.meId, hours: h, date, comment });
         logAct(i, `registrou ${fmtH(h)} de trabalho`);
       }, 'tempo registrado');
     }
