@@ -294,7 +294,7 @@ function viewAdmin() {
         <div class="inline" style="margin-top:14px">
           <button type="button" class="danger" data-act="reset">Apagar tudo e carregar exemplo</button>
         </div>
-        <p class="muted small">Isso apaga projetos, pessoas, tarefas, sprints, versões e wiki atuais. Exporte um backup antes, se precisar.</p>
+        <p class="muted small">Isso apaga projetos, pessoas, tarefas, sprints, versões, campos personalizados, filtros salvos e wiki atuais. Exporte um backup antes, se precisar.</p>
       </section>
     </div>
     <section class="card" aria-label="Atalhos de teclado" style="margin-top:14px">

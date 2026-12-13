@@ -91,8 +91,8 @@ const counterOf = (v) => Math.min(KEY_COUNTER_MAX, Math.max(0, Math.floor(Number
 function normalizeDb(raw) {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.projects) || !Array.isArray(raw.issues)) return null;
   const remap = new Map();
-  const sid = (v) => {
-    if (typeof v !== 'string' || !v || SAFE_ID.test(v)) return v;
+  const sid = (v) => { // nomes herdados de Object.prototype (constructor, __proto__) também ganham id novo: senão leriam o protótipo
+    if (typeof v !== 'string' || !v || (SAFE_ID.test(v) && !(v in Object.prototype))) return v;
     if (!remap.has(v)) remap.set(v, uid());
     return remap.get(v);
   };
@@ -105,7 +105,7 @@ function normalizeDb(raw) {
   };
   const d = {};
   d.users = rows(raw.users).map((u, k) => ({
-    id: u.id, name: String(u.name || 'Sem nome').slice(0, 80),
+    id: u.id, name: (typeof u.name === 'string' && u.name ? u.name : 'Sem nome').slice(0, 80), // nome que não é texto (ex.: objeto) vira "Sem nome", não "[object Object]"
     color: typeof u.color === 'string' && /^#[0-9a-f]{6}$/i.test(u.color) ? u.color : COLORS[k % COLORS.length],
     active: u.active !== false,
   }));

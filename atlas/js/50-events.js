@@ -323,7 +323,9 @@ document.addEventListener('click', (e) => {
       const n = db.issues.filter((i) => i.projectId === id).length;
       const subs = db.projects.filter((x) => x.parentId === id).length;
       const v = db.versions.filter((x) => x.projectId === id).length;
-      ask({ title: `Excluir o projeto ${p.name}?`, message: `Serão excluídas ${plural(n, 'tarefa', 'tarefas')}, sprints, versões e páginas da wiki deste projeto. ${subs ? `${plural(subs, 'subprojeto ficará', 'subprojetos ficarão')} sem projeto pai. ` : ''}${v ? `${plural(v, 'versão será removida', 'versões serão removidas')}. ` : ''}É possível desfazer logo em seguida.`, ok: 'Excluir projeto', danger: true })
+      const campos = fieldsOf(id).length; // deleteProject apaga os campos e os filtros salvos deste projeto
+      const filtros = db.queries.filter((x) => x.project === id).length;
+      ask({ title: `Excluir o projeto ${p.name}?`, message: `Serão excluídas ${plural(n, 'tarefa', 'tarefas')}, sprints, versões e páginas da wiki deste projeto. ${subs ? `${plural(subs, 'subprojeto ficará', 'subprojetos ficarão')} sem projeto pai. ` : ''}${v ? `${plural(v, 'versão será removida', 'versões serão removidas')}. ` : ''}${campos ? `${plural(campos, 'campo personalizado será excluído', 'campos personalizados serão excluídos')}. ` : ''}${filtros ? `${plural(filtros, 'filtro salvo será excluído', 'filtros salvos serão excluídos')}. ` : ''}É possível desfazer logo em seguida.`, ok: 'Excluir projeto', danger: true })
         .then((ok) => { if (ok) commit(() => deleteProject(id), 'projeto excluído', true, true); });
       return;
     }
@@ -338,7 +340,7 @@ document.addEventListener('click', (e) => {
     case 'export': return exportJson();
     case 'import-pick': { const f = $('#import-file'); if (f) f.click(); return; }
     case 'reset':
-      ask({ title: 'Apagar tudo e carregar o exemplo?', message: 'Projetos, pessoas, tarefas, sprints, versões e wiki serão substituídos pelo exemplo. Exporte um backup antes, se precisar. É possível desfazer logo em seguida.', ok: 'Apagar tudo', danger: true })
+      ask({ title: 'Apagar tudo e carregar o exemplo?', message: 'Projetos, pessoas, tarefas, sprints, versões, campos personalizados, filtros salvos e wiki serão substituídos pelo exemplo. Exporte um backup antes, se precisar. É possível desfazer logo em seguida.', ok: 'Apagar tudo', danger: true })
         .then((ok) => {
           if (!ok) return;
           commit(() => { db = seed(); ui.project = 'all'; ui.modal = null; ui.wikiId = null; ui.sel.clear(); ui.drafts = {}; }, 'dados substituídos pelo exemplo', true);
