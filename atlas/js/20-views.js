@@ -186,7 +186,8 @@ function parseQuery(raw) {
     if (known && isValue) { filters.push([key, val]); continue; }
     // chave ou valor de is: que não existe: o trecho continua valendo como texto da busca
     words.push(normText(`${k}:${v}`));
-    if (looksLikeFilter(k, v)) unknown.push(`${k}:${v}`);
+    // o aviso cita a chave quando ela não existe (segmnto) e o trecho inteiro quando só o valor não existe (is:concluida)
+    if (looksLikeFilter(k, v)) unknown.push(known ? `${k}:${v}` : k);
   }
   return { filters, words, unknown };
 }
@@ -202,6 +203,20 @@ function cfMatch(i, key, v) {
   if (fl.type === 'date') return String(cur).includes(brToIso(v));
   return normText(String(cur)).includes(v);
 }
+/* Nome de sprint casa o trecho em qualquer parte, menos quando ele cortaria um número: "sprint 1" não acha "Sprint 10",
+   mas "sprint2" continua achando "2" e "sprint" */
+function casaNomeSprint(texto, trecho) {
+  if (!trecho) return true;
+  const digito = (c) => /\d/.test(c);
+  const comecaComDigito = digito(trecho.charAt(0));
+  const terminaComDigito = digito(trecho.charAt(trecho.length - 1));
+  for (let at = texto.indexOf(trecho); at !== -1; at = texto.indexOf(trecho, at + 1)) {
+    const cortaAntes = comecaComDigito && digito(texto.charAt(at - 1));
+    const cortaDepois = terminaComDigito && digito(texto.charAt(at + trecho.length));
+    if (!cortaAntes && !cortaDepois) return true;
+  }
+  return false;
+}
 function matchQuery(i, filters) {
   return filters.every(([k, v]) => {
     switch (k) {
@@ -210,7 +225,7 @@ function matchQuery(i, filters) {
       case 'tipo': return normText(i.type).includes(v);
       case 'resp': return normText(userName(i.assigneeId)).includes(v) || (v === 'ninguem' && !i.assigneeId);
       case 'label': return i.labels.some((l) => normText(l).includes(v));
-      case 'sprint': return normText(sprint(i.sprintId)?.name || '').includes(v) || (v === 'backlog' && !i.sprintId);
+      case 'sprint': return casaNomeSprint(normText(sprint(i.sprintId)?.name || ''), v) || (v === 'backlog' && !i.sprintId);
       case 'is':
         if (v.startsWith('aberta')) return isOpen(i);
         if (v.startsWith('atrasad')) return isOverdue(i);
@@ -256,8 +271,15 @@ function sortedIssues() {
 }
 function viewLista() {
   const all = sortedIssues();
-  const unknown = [...new Set(parseQuery(ui.q).unknown.map((t) => t.split(':')[0]))];
+  const busca = parseQuery(ui.q);
+  const unknown = [...new Set(busca.unknown)];
   const unknownNote = unknown.length ? ` · filtro desconhecido “${esc(unknown.join('”, “'))}”: esse trecho foi buscado como texto` : '';
+  // sem tarefa na tela: cita os filtros só se algum estiver ativo. Sem filtro, "+ Nova tarefa" só funciona se houver projeto
+  const comFiltro = busca.filters.length > 0 || busca.words.length > 0 || !!(ui.fStatus || ui.fPrio || ui.fType || ui.fAssignee || ui.fSprint);
+  const semTarefas = comFiltro ? 'Nenhuma tarefa encontrada com esses filtros.'
+    : ui.project !== 'all' ? 'Este projeto ainda não tem tarefas.'
+    : !flatProjects().length ? 'Nenhum projeto ainda. Crie um em Administração.'
+    : 'Ainda não há tarefas. Crie a primeira com “+ Nova tarefa”.';
   const cfCols = ui.project !== 'all' ? fieldsOf(ui.project) : []; // com um projeto em foco, os campos viram colunas
   const shown = all.slice(0, ui.page * PAGE);
   const pageIds = shown.map((i) => i.id);
@@ -329,7 +351,7 @@ function viewLista() {
           <td data-label="Pontos">${i.points == null ? '' : fmtN(i.points)}</td>${cfCols.map((f) => `<td data-label="${esc(f.name)}">${esc(cfValue(i, f))}</td>`).join('')}
         </tr>`;
       }).join('')}</tbody>
-    </table>${all.length ? '' : emptyState('Nenhuma tarefa encontrada com esses filtros.')}</div>
+    </table>${all.length ? '' : emptyState(semTarefas)}</div>
     <div class="pager">
       <p class="muted small" id="lista-count" aria-live="polite">Mostrando ${shown.length} de ${plural(all.length, 'tarefa', 'tarefas')}${unknownNote}</p>
       ${shown.length < all.length ? `<button type="button" class="ghost small" data-act="more">Mostrar mais ${Math.min(PAGE, all.length - shown.length)}</button>` : ''}
