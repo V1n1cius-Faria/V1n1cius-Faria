@@ -165,7 +165,7 @@ const QUERY_TOKEN_RE = /([^\s:"]+):"([^"]*)"|([^\s:"]+):([^\s"]*)|"([^"]*)"|(\S+
 const looksLikeFilter = (k, v) => /^[\p{L}_][\p{L}\p{N}_]*$/u.test(k) && !v.startsWith('//');
 /* Ex.: "status:andamento resp:ana is:atrasada segmento:clientes \"cliente alfa\" login" */
 function parseQuery(raw) {
-  const filters = []; const unknown = []; const words = [];
+  const filters = []; const unknown = []; const citar = []; const words = [];
   for (const [, k1, v1, k2, v2, phrase, bare] of String(raw || '').matchAll(QUERY_TOKEN_RE)) {
     if (phrase !== undefined) { // frase entre aspas: conta como uma palavra só, com os espaços
       const p = normText(phrase.replace(/\s+/g, ' ').trim());
@@ -186,10 +186,10 @@ function parseQuery(raw) {
     if (known && isValue) { filters.push([key, val]); continue; }
     // chave ou valor de is: que não existe: o trecho continua valendo como texto da busca
     words.push(normText(`${k}:${v}`));
-    // o aviso cita a chave quando ela não existe (segmnto) e o trecho inteiro quando só o valor não existe (is:concluida)
-    if (looksLikeFilter(k, v)) unknown.push(known ? `${k}:${v}` : k);
+    // citar é o que o aviso mostra: a chave quando ela não existe (segmnto) e o trecho inteiro quando só o valor não existe (is:concluida)
+    if (looksLikeFilter(k, v)) { unknown.push(`${k}:${v}`); citar.push(known ? `${k}:${v}` : k); }
   }
-  return { filters, words, unknown };
+  return { filters, words, unknown, citar };
 }
 /* Data digitada como aparece na tela (dd/mm/aaaa) vira aaaa-mm-dd, que é como a data fica guardada */
 const brToIso = (s) => { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : s; };
@@ -272,7 +272,7 @@ function sortedIssues() {
 function viewLista() {
   const all = sortedIssues();
   const busca = parseQuery(ui.q);
-  const unknown = [...new Set(busca.unknown)];
+  const unknown = [...new Set(busca.citar)];
   const unknownNote = unknown.length ? ` · filtro desconhecido “${esc(unknown.join('”, “'))}”: esse trecho foi buscado como texto` : '';
   // sem tarefa na tela: cita os filtros só se algum estiver ativo. Sem filtro, "+ Nova tarefa" só funciona se houver projeto
   const comFiltro = busca.filters.length > 0 || busca.words.length > 0 || !!(ui.fStatus || ui.fPrio || ui.fType || ui.fAssignee || ui.fSprint);
