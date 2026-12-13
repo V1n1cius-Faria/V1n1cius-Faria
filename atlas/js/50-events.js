@@ -41,10 +41,16 @@ const MSG_NUMERO = 'Use números maiores ou iguais a zero, por exemplo 1,5.';
 const LIMITE_HORAS = 999;
 const MSG_LIMITE_HORAS = `O limite é de ${LIMITE_HORAS} horas por lançamento. Informe até ${LIMITE_HORAS}, ou divida o tempo em mais de um lançamento.`;
 const MSG_DATA_INCOMPLETA = 'Data inválida ou incompleta: o campo não foi salvo. Corrija a data ou apague o conteúdo.';
+/* Limites de texto: acima deles o app recusa e avisa, sem gravar texto cortado em silêncio */
+const TITULO_MAX = 300;
+const TEMPO_COMENTARIO_MAX = 500;
+const MSG_TITULO_LIMITE = `O título pode ter no máximo ${TITULO_MAX} caracteres. Encurte o texto para salvar: nada foi gravado.`;
+const MSG_TEMPO_COMENTARIO_LIMITE = `O comentário do lançamento de tempo pode ter no máximo ${TEMPO_COMENTARIO_MAX} caracteres. Encurte o texto para salvar: nada foi gravado.`;
 /* Cria a tarefa a partir do formulário (modal ou atalho C) */
 function createIssueFromForm(d) {
   const title = (d.title || '').trim();
-  if (!title) { warn('Informe um título para a tarefa.'); return; }
+  if (!title) { warn('Informe um título para a tarefa.'); $('#new-title')?.focus(); return; }
+  if (title.length > TITULO_MAX) { warn(MSG_TITULO_LIMITE); return; }
   if (d.start && d.due && d.start > d.due) { warn('A data de início não pode ser depois do prazo.'); return; }
   for (const k of ['estimate', 'points']) { const v = String(d[k] ?? '').trim(); if (v && !NUMERO_DIGITADO.test(v)) { warn(MSG_NUMERO); return; } } // antes, o navegador recusava "-3"; agora o aviso é o mesmo nas duas telas
   const p = proj(d.projectId);
@@ -231,7 +237,8 @@ document.addEventListener('click', (e) => {
       if (!NUMERO_DIGITADO.test(bruto) || h <= 0) { warn('Informe a quantidade de horas, por exemplo 1,5.'); return; }
       if (h > LIMITE_HORAS) { warn(MSG_LIMITE_HORAS); return; } // recusa sem gravar: o valor digitado fica no campo para corrigir
       const date = $('#t-d').value || today();
-      const comment = $('#t-c').value.trim().slice(0, 500);
+      const comment = $('#t-c').value.trim();
+      if (comment.length > TEMPO_COMENTARIO_MAX) { warn(MSG_TEMPO_COMENTARIO_LIMITE); return; } // o texto fica no campo para encurtar
       ui.drafts['t-h'] = ''; ui.drafts['t-c'] = '';
       return commit(() => {
         db.time.push({ id: uid(), issueId: i.id, userId: db.meId, hours: h, date, comment });
@@ -432,7 +439,8 @@ document.addEventListener('submit', (e) => {
     case 'version-edit': {
       const v = db.versions.find((x) => x.id === f.dataset.id);
       const name = (d.name || '').trim();
-      if (!v || !name) return;
+      if (!v) return;
+      if (!name) { warn('Dê um nome para a versão.'); return; }
       ui.modal = null;
       return commit(() => { v.name = name.slice(0, 80); v.due = d.due || ''; v.description = (d.description || '').slice(0, 300); }, 'versão alterada', true);
     }
@@ -531,6 +539,7 @@ function onChange(e) {
       const labels = { title: 'título alterado', description: 'descrição alterada', status: 'status alterado', priority: 'prioridade alterada', type: 'tipo alterado', assigneeId: 'responsável alterado', sprintId: 'sprint alterada', versionId: 'versão alterada', parentId: 'tarefa pai alterada', labels: 'rótulos alterados', start: 'início alterado', due: 'prazo alterado', estimate: 'estimativa alterada', points: 'pontos alterados' };
       if ((field === 'start' || field === 'due') && val === (i[field] || '')) return; // data igual à gravada: nada a salvar
       if ((field === 'estimate' || field === 'points') && String(val).trim() !== '' && !NUMERO_DIGITADO.test(String(val).trim())) { warn(MSG_NUMERO); return render(); } // volta ao valor gravado
+      if (field === 'title' && val.trim().length > TITULO_MAX) { warn(MSG_TITULO_LIMITE); return; } // o texto fica no campo para encurtar
       commit(() => applyField(i, field, val), labels[field] || 'alteração');
     };
     later(apply);

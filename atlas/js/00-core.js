@@ -46,7 +46,7 @@ const fmtN = (n) => (Math.round(n * 100) / 100).toString().replace('.', ',');
 const num = (v) => { const n = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
 const plural = (n, one, many) => `${fmtN(n)} ${n === 1 ? one : many}`;
-const splitLabels = (s) => String(s || '').split(',').map((x) => x.trim()).filter(Boolean);
+const splitLabels = (s) => [...new Set(String(s || '').split(',').map((x) => x.trim()).filter(Boolean))]; // rótulo repetido entra uma vez só
 const initials = (n) => String(n || '?').split(' ').filter(Boolean).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
 const slugIdx = (s) => Math.max(0, STATUSES.indexOf(s));
 const prioIdx = (p) => Math.max(0, PRIORITIES.indexOf(p));

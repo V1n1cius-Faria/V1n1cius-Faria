@@ -265,7 +265,7 @@ function newIssueHtml(d) {
       <div class="form-grid">
         ${f('Projeto', `<select name="projectId" data-newproj>${projectOptions(pid)}</select>`)}
         ${f('Tipo', `<select name="type">${optHtml(TYPES.map((x) => [x, x]), d.type || 'Tarefa', null)}</select>`)}
-        ${f('Título', `<input id="new-title" name="title" value="${esc(d.title || '')}" required data-autofocus>`, 'full')}
+        ${f('Título', `<input id="new-title" name="title" value="${esc(d.title || '')}" aria-required="true" data-autofocus>`, 'full')}
         ${f('Descrição (Markdown)', `<textarea name="description" rows="4">${esc(d.description || '')}</textarea>`, 'full')}
         ${f('Prioridade', `<select name="priority">${optHtml(PRIORITIES.map((x) => [x, x]), d.priority || 'Normal', null)}</select>`)}
         ${f('Responsável', `<select name="assigneeId">${optHtml(activeUsers().map((u) => [u.id, u.name]), d.assigneeId || '', 'Sem responsável')}</select>`)}
