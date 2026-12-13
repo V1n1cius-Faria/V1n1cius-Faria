@@ -6,6 +6,7 @@ const KEY = 'atlas.v1';
 const KEY_BACKUP = 'atlas.v1.backup';
 const KEY_THEME = 'atlas.theme';
 const KEY_ATALHOS = 'atlas.atalhos'; // 'off' quando a pessoa desligou os atalhos de uma tecla (C e /)
+const KEY_VIEW = 'atlas.view';
 const STATUSES = ['Novo', 'Em andamento', 'Em revisão', 'Concluído', 'Cancelado'];
 const CLOSED = ['Concluído', 'Cancelado'];
 const TYPES = ['Épico', 'História', 'Tarefa', 'Bug', 'Funcionalidade', 'Suporte'];

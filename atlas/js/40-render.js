@@ -30,6 +30,17 @@ function sanitizeUi() {
   if (ui.project !== 'all' && !proj(ui.project)) ui.project = 'all';
 }
 
+/* Visão ativa: a última escolhida pela pessoa fica salva e volta ao recarregar. Sem valor salvo, ou com valor que não é uma visão, abre o Painel */
+function restauraVisao() {
+  let salva = null;
+  try { salva = localStorage.getItem(KEY_VIEW); } catch (_) { salva = null; }
+  if (VIEWS.some(([v]) => v === salva)) ui.view = salva;
+}
+/* Só as ações de troca de visão gravam (barra lateral, filtro salvo, aviso de dados ilegíveis), e só depois do render(): uma visão que falha ao desenhar não fica salva. Não grava no render(): um redesenho causado por dados de outra aba não regrava a visão escolhida lá */
+function gravaVisao() {
+  try { localStorage.setItem(KEY_VIEW, ui.view); } catch (_) { /* sem armazenamento: vale só nesta aba */ }
+}
+
 /* Gantt: ao abrir a visão, o trecho de hoje fica no centro da faixa; ao redesenhar a mesma visão com a mesma régua de datas, a rolagem horizontal fica onde estava */
 function prendeGantt(esquerda, inicioAntes) {
   const g = $('#main .gantt');

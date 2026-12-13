@@ -204,7 +204,7 @@ document.addEventListener('click', (e) => {
 
   switch (act) {
     case 'theme': return toggleTheme();
-    case 'view': ui.view = el.dataset.view; ui.modal = null; ui.page = 1; return render();
+    case 'view': ui.view = el.dataset.view; ui.modal = null; ui.page = 1; render(); return gravaVisao();
     case 'open': return requestOpen(id);
     case 'close': return closeModal();
     case 'palette': return openModal({ type: 'palette' });
@@ -227,7 +227,8 @@ document.addEventListener('click', (e) => {
       const q = db.queries.find((x) => x.id === id);
       if (!q) return;
       Object.assign(ui, { view: 'lista', project: q.project, q: q.q, fStatus: q.fStatus, fPrio: q.fPrio, fType: q.fType, fAssignee: q.fAssignee, fSprint: q.fSprint, sortKey: q.sortKey, sortDir: q.sortDir, page: 1 });
-      return render();
+      render();
+      return gravaVisao();
     }
     case 'del-filter': {
       const q = db.queries.find((x) => x.id === id);
@@ -894,6 +895,7 @@ window.matchMedia && matchMedia('(prefers-color-scheme: dark)').addEventListener
 
 /* ---------- Início ---------- */
 initTheme();
+restauraVisao();
 {
   const loaded = load();
   db = loaded.db;
@@ -901,6 +903,6 @@ initTheme();
   if (loaded.unavailable) warn('Este navegador não permite salvar dados. As alterações valem apenas até a página ser fechada.');
   render();
   if (loaded.blocked) warn('Os dados salvos estão ilegíveis e não há espaço para guardar uma cópia. Nada será gravado por cima deles. Libere espaço e recarregue a página, ou use Administração → Baixar dados ilegíveis.');
-  else if (ui.recovered) notify('Os dados salvos estavam ilegíveis. O texto original foi guardado: veja em Administração.', { label: 'Abrir Administração', run: () => { ui.view = 'admin'; render(); } });
+  else if (ui.recovered) notify('Os dados salvos estavam ilegíveis. O texto original foi guardado: veja em Administração.', { label: 'Abrir Administração', run: () => { ui.view = 'admin'; render(); gravaVisao(); } });
   if (loaded.avisos && loaded.avisos.length) warn(`Datas com problema nos dados salvos: ${resumoAvisos(loaded.avisos)}`);
 }
