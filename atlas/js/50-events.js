@@ -94,8 +94,16 @@ async function deleteIssues(ids, label) {
 /* Cabeçalho do modal em foco: ações de tarefa */
 function currentIssueId() { return ui.modal && ui.modal.type === 'issue' ? ui.modal.id : null; }
 
+/* Tarefas selecionadas que a lista atual não mostra (filtro, busca, projeto ou página): o lote as alcança mesmo assim, então o aviso diz quantas são */
+function notaForaDaLista(ids) {
+  const visiveis = new Set(sortedIssues().slice(0, ui.page * PAGE).map((i) => i.id));
+  const fora = ids.filter((id) => !visiveis.has(id)).length;
+  return fora ? ` (${plural(fora, 'tarefa fora da lista atual', 'tarefas fora da lista atual')})` : '';
+}
+
 /* Mudanças rápidas em lote (Lista) */
 function applyBulk(field, value) {
+  if (!value) return; // opção de valor vazio ("Alterar status…", "Mover para sprint…" etc.) não é ação
   let ids = [...ui.sel];
   if (!ids.length) return;
   let skipped = 0;
@@ -109,6 +117,7 @@ function applyBulk(field, value) {
     }
   }
   const v = value === 'none' ? (field === 'sprintId' ? null : '') : value;
+  const nota = notaForaDaLista(ids);
   commit(() => {
     ids.forEach((id) => {
       const i = issue(id);
@@ -119,7 +128,7 @@ function applyBulk(field, value) {
       else if (field === 'sprintId') applyField(i, 'sprintId', v || '');
     });
     ui.sel.clear();
-  }, `alteração em ${plural(ids.length, 'tarefa', 'tarefas')}`, true);
+  }, `alteração em ${plural(ids.length, 'tarefa', 'tarefas')}${nota}`, true);
   if (skipped) warn(`${plural(skipped, 'tarefa não foi movida', 'tarefas não foram movidas')}: a sprint é de outro projeto.`);
 }
 
@@ -181,7 +190,7 @@ document.addEventListener('click', (e) => {
     case 'bulk-delete': {
       const ids = [...ui.sel];
       if (!ids.length) return;
-      return deleteIssues(ids, plural(ids.length, 'tarefa selecionada', 'tarefas selecionadas'));
+      return deleteIssues(ids, plural(ids.length, 'tarefa selecionada', 'tarefas selecionadas') + notaForaDaLista(ids));
     }
     case 'delete-issue': {
       const i = issue(id);
