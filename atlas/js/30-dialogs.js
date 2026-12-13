@@ -156,6 +156,7 @@ function issueModalHtml(i) {
   const spent = spentOf(i.id);
   const pr = progressOf(i);
   const hasKids = kids.length > 0;
+  const notaProgresso = i.status === 'Concluído' ? ' (tarefa concluída)' : (hasKids ? ' (vem das subtarefas)' : '');
   const d = ui.drafts;
   const pn = (id) => (id ? userName(id) : '—');
   const label = (text, control) => `<label class="field"><span>${text}</span>${control}</label>`;
@@ -242,7 +243,7 @@ function issueModalHtml(i) {
           ${label('Pontos', `<input type="text" inputmode="decimal" data-field="points" data-id="${esc(i.id)}" value="${i.points ?? ''}">`)}
         </div>
         ${fieldsOf(i.projectId).map((fl) => label(esc(fl.name), cfControl(fl, i.custom && i.custom[fl.id], `data-cf="${esc(fl.id)}" data-id="${esc(i.id)}"`))).join('')}
-        ${label(`Progresso: <span data-progress-label>${pr}%</span>${hasKids ? ' (vem das subtarefas)' : ''}`, `<input type="range" min="0" max="100" data-field="done" data-id="${esc(i.id)}" value="${pr}" ${hasKids ? 'disabled' : ''} aria-describedby="prog-note">`)}
+        ${label(`Progresso: <span data-progress-label>${pr}%</span>${notaProgresso}`, `<input type="range" min="0" max="100" data-field="done" data-id="${esc(i.id)}" value="${pr}" ${hasKids ? 'disabled' : ''} aria-describedby="prog-note">`)}
         <p id="prog-note" class="muted small" style="margin:0">Autor: ${esc(pn(i.reporterId))}<br>Criada em ${fmtDate(localDay(i.createdAt))}<br>Tempo registrado: ${fmtH(spent)}</p>
       </div>
     </div>`;

@@ -204,7 +204,10 @@ function normalizeDb(raw) {
     createdAt: isIso(i.createdAt) ? i.createdAt : nowIso(), updatedAt: isIso(i.updatedAt) ? i.updatedAt : nowIso(),
     closedAt: isIso(i.closedAt) ? i.closedAt : null,
   })) : [];
-  d.issues.forEach((i) => { i.custom = cleanCustom(rawIssues.get(i.id).custom, i.projectId); });
+  d.issues.forEach((i) => {
+    i.custom = cleanCustom(rawIssues.get(i.id).custom, i.projectId);
+    if (i.status === 'Concluído') i.done = 100; // concluída é 100%: corrige dados salvos antes dessa regra (ex.: 99%)
+  });
   // sprint e versão só valem para tarefas do mesmo projeto (um vínculo entre projetos pode vir de dados antigos)
   const sprintProj = new Map(d.sprints.map((s) => [s.id, s.projectId]));
   const versionProj = new Map(d.versions.map((v) => [v.id, v.projectId]));
@@ -418,8 +421,10 @@ const isOverdue = (i) => !!i.due && isOpen(i) && i.due < today();
 const spentOf = (id) => idx().spent.get(id) || 0;
 const activeSprint = (pid) => db.sprints.find((s) => s.projectId === pid && s.state === 'active');
 const childrenOf = (id) => idx().children.get(id) || [];
-/* Progresso de uma tarefa pai = média das subtarefas (sem as canceladas); sem subtarefas, o valor digitado */
+/* Progresso de uma tarefa pai = média das subtarefas (sem as canceladas); sem subtarefas, o valor digitado.
+   Tarefa concluída mostra 100%, mesmo com subtarefas abertas: o status manda. */
 function progressOf(i) {
+  if (i.status === 'Concluído') return 100;
   const live = childrenOf(i.id).filter((k) => k.status !== 'Cancelado');
   if (!live.length) return i.done;
   return Math.round(live.reduce((a, k) => a + progressOf(k), 0) / live.length);
@@ -522,6 +527,7 @@ function applyField(i, field, v) {
     case 'done': {
       if (childrenOf(i.id).length) break; // com subtarefas, o progresso vem delas
       const nd = clamp(Math.round(num(v)), 0, 100);
+      if (i.status === 'Concluído' && nd < 100) { warn('Tarefa concluída fica com 100% de progresso. Reabra a tarefa para mudar o progresso.'); break; }
       if (nd === i.done) break;
       i.done = nd;
       if (i.done === 100 && isOpen(i)) setStatus(i, 'Concluído');
