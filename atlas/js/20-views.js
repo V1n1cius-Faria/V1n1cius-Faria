@@ -120,7 +120,7 @@ function viewPainel() {
   const t = today();
   const soon = open.filter((i) => i.due && i.due >= t && i.due <= addDays(t, 7)).sort((a, b) => a.due.localeCompare(b.due));
   const weekAgo = addDays(t, -6);
-  const hrs = db.time.filter((x) => x.date >= weekAgo && inScope(issue(x.issueId)?.projectId)).reduce((a, x) => a + x.hours, 0);
+  const hrs = db.time.filter((x) => x.date >= weekAgo && x.date <= t && inScope(issue(x.issueId)?.projectId)).reduce((a, x) => a + x.hours, 0);
   const acts = db.activity.filter((a) => inScope(a.projectId)).slice(0, 12);
   const projCards = visibleProjects().map((p) => {
     const pi = db.issues.filter((i) => i.projectId === p.id);

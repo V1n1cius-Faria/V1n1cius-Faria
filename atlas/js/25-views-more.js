@@ -128,7 +128,11 @@ function viewReports() {
     const hrs = db.time.filter((t) => t.userId === u.id && is.some((i) => i.id === t.issueId)).reduce((a, t) => a + t.hours, 0);
     return { name: u.name + (u.active ? '' : ' (removida)'), open: openMine.length, pts: openMine.reduce((a, i) => a + (i.points ?? 0), 0), hrs };
   }).filter((u) => u.open || u.hrs);
-  const peopleRows = people.map((u) => `<tr><td>${esc(u.name)}</td><td>${u.open}</td><td>${fmtN(u.pts)}</td><td>${fmtH(u.hrs)}</td></tr>`).join('');
+  // abertas sem responsável (ou com um responsável que não existe) têm linha própria: a coluna Abertas soma todas
+  const userIds = new Set(db.users.map((u) => u.id));
+  const semDono = is.filter((i) => isOpen(i) && !userIds.has(i.assigneeId));
+  if (semDono.length) people.push({ name: 'Sem responsável', open: semDono.length, pts: semDono.reduce((a, i) => a + (i.points ?? 0), 0), hrs: null });
+  const peopleRows = people.map((u) => `<tr><td>${esc(u.name)}</td><td>${u.open}</td><td>${fmtN(u.pts)}</td><td>${u.hrs == null ? '—' : fmtH(u.hrs)}</td></tr>`).join('');
 
   const rows = timeRows();
   const groups = new Map();
@@ -198,12 +202,15 @@ function burndownSvg(sp) {
   const Y = (v) => H - pad - (v / tot) * (H - 2 * pad);
   const ideal = `${X(0)},${Y(b.total)} ${X(n)},${Y(0)}`;
   const actual = b.pts.map((v, d) => (v == null ? null : `${X(d)},${Y(v)}`)).filter(Boolean).join(' ');
+  // um ponto sem vizinho não forma segmento na polilinha (sprint de um dia, ou que começou hoje): vira marcador
+  const marcas = b.pts.map((v, d) => (v != null && b.pts[d - 1] == null && b.pts[d + 1] == null ? `<circle cx="${X(d)}" cy="${Y(v)}" r="4" class="actual-dot"/>` : '')).join('');
   const last = b.pts.filter((v) => v != null).pop();
   return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="Burndown de ${esc(sp.name)}: ${plural(b.total, 'ponto no total', 'pontos no total')}, ${last == null ? 'ainda sem dados' : plural(last, 'restante', 'restantes')}">
       <line x1="${pad}" y1="${H - pad}" x2="${W - pad}" y2="${H - pad}" class="axis"/>
       <line x1="${pad}" y1="${pad}" x2="${pad}" y2="${H - pad}" class="axis"/>
       <polyline points="${ideal}" class="ideal"/>
       <polyline points="${actual}" class="actual"/>
+      ${marcas}
       <text x="${pad + 6}" y="${Y(b.total) - 8}" class="lbl">${fmtN(b.total)}</text>
       <text x="${pad}" y="${H - 8}" class="lbl">${fmtDate(sp.start)}</text>
       <text x="${W - pad}" y="${H - 8}" text-anchor="end" class="lbl">${fmtDate(sp.end)}</text>

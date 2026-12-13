@@ -530,6 +530,7 @@ span.cal-ev { background: transparent; border: 1px dashed var(--accent); }
 .chart .axis { stroke: var(--border-strong); stroke-width: 1; }
 .chart .ideal { fill: none; stroke: var(--text-muted); stroke-dasharray: 4 4; stroke-width: 1.5; }
 .chart .actual { fill: none; stroke: var(--accent); stroke-width: 2.5; }
+.chart .actual-dot { fill: var(--accent); }
 .chart .lbl { fill: var(--text-muted); font-size: 12px; }
 .chart .vbar { fill: var(--accent); }
 .chart .vlbl { fill: var(--text); font-size: 12px; }
