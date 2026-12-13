@@ -22,6 +22,7 @@
   --accent-soft-text: #173d6e;
   --link: #1f4e8c;
   --focus: #1f4e8c;
+  --focus-bar: #000000; --focus-halo: #ffffff; /* anel de foco das barras do Gantt (ver .g-bar:has) */
   --today: #1b2433;
   --danger: #b42318;
   --danger-soft: #fdecea;
@@ -51,7 +52,7 @@
   --border: #24314a; --border-strong: #6f7e98;
   --text: #e6ecf6; --text-muted: #a4b0c4;
   --accent: #7aa6e6; --accent-hover: #9dbef0; --accent-text: #0a111d;
-  --accent-soft: #1b2e50; --accent-soft-text: #cfe0fb; --link: #9dbef0; --focus: #7aa6e6; --today: #e6ecf6;
+  --accent-soft: #1b2e50; --accent-soft-text: #cfe0fb; --link: #9dbef0; --focus: #7aa6e6; --focus-bar: #0a111d; --focus-halo: #e6ecf6; --today: #e6ecf6;
   --danger: #f4877f; --danger-soft: #3a1f26; --side: #060c18; --warning: #e8b23a;
   --s0: #c98a2b; --s1: #049abb; --s2: #9b87f5; --s3: #3fae6a; --s4: #d070c4;
   --p0: #f4877f; --p1: #f5a25d; --p2: #8fb8e0; --p3: #9aa5b8;
@@ -69,7 +70,7 @@
     --border: #24314a; --border-strong: #6f7e98;
     --text: #e6ecf6; --text-muted: #a4b0c4;
     --accent: #7aa6e6; --accent-hover: #9dbef0; --accent-text: #0a111d;
-    --accent-soft: #1b2e50; --accent-soft-text: #cfe0fb; --link: #9dbef0; --focus: #7aa6e6; --today: #e6ecf6;
+    --accent-soft: #1b2e50; --accent-soft-text: #cfe0fb; --link: #9dbef0; --focus: #7aa6e6; --focus-bar: #0a111d; --focus-halo: #e6ecf6; --today: #e6ecf6;
     --danger: #f4877f; --danger-soft: #3a1f26; --side: #060c18; --warning: #e8b23a;
     --s0: #c98a2b; --s1: #049abb; --s2: #9b87f5; --s3: #3fae6a; --s4: #d070c4;
     --p0: #f4877f; --p1: #f5a25d; --p2: #8fb8e0; --p3: #9aa5b8;
@@ -469,7 +470,12 @@ section[aria-labelledby="h-soon"] .row-i .link-btn, section[aria-labelledby="h-m
 }
 /* Linha do Gantt com a largura do período inteiro: a coluna de tarefas (sticky) fica presa à própria linha e acompanha a rolagem */
 .g-head, .grow-row { display: flex; width: max-content; min-width: 100%; }
-.g-head { position: sticky; top: 0; background: var(--surface-2); z-index: 1; border-bottom: 1px solid var(--border); }
+/* Cabeçalho de dias: fica no topo da área que rola. O JS desloca o cabeçalho dentro da caixa do Gantt (--g-cab-y, ver atualizaCabecalhoGantt em 40-render.js),
+   porque o .gantt rola na horizontal e um sticky aqui se prenderia a ele, não à página */
+.g-head { position: relative; top: var(--g-cab-y, 0px); background: var(--surface-2); z-index: 3; border-bottom: 1px solid var(--border); }
+/* Com o cabeçalho no topo, o controle focado por Tab não pode ficar escondido atrás dele: 40 px do cabeçalho e 8 px de folga (ver revelaSobCabecalhoGantt).
+   No computador quem rola é o #main; no celular a página inteira rola (html) */
+#main:has(.gantt), html:has(.gantt) { scroll-padding-top: 48px; }
 .g-label { width: var(--g-label-w, 300px); min-width: var(--g-label-w, 300px); padding: 9px 14px; border-right: 1px solid var(--border); position: sticky; left: 0; background: var(--surface); z-index: 2; }
 .g-days { display: flex; }
 .gd { text-align: center; font-size: 12px; color: var(--text-muted); padding: 6px 0; border-right: 1px solid var(--border); flex: none; }
@@ -487,7 +493,12 @@ section[aria-labelledby="h-soon"] .row-i .link-btn, section[aria-labelledby="h-m
 }
 .g-bar button { position: absolute; inset: 0; width: 100%; height: 100%; border: none; background: transparent; padding: 0; }
 .g-bar button:hover { background: rgba(0, 0, 0, .08); }
-.g-bar:has(> button:focus-visible) { outline: 3px solid var(--focus); outline-offset: -3px; }
+/* Anel de foco da barra: 3:1 contra o preenchimento de cada status (WCAG 1.4.11). O anel é preto no tema claro e azul-marinho bem escuro no tema escuro.
+   No escuro, um anel só não chega a 3:1 ao mesmo tempo contra os preenchimentos e contra a tinta e a superfície; por isso o halo claro vai por dentro
+   (trecho sem progresso; o preenchimento cobre essa faixa) e por fora (contra a página).
+   z-index 2: a coluna de tarefas (sticky, z-index 2) vem antes da faixa na linha, então a barra focada passa por cima dela e o halo de fora
+   aparece na primeira coluna de dias; fica abaixo do cabeçalho (3) */
+.g-bar:has(> button:focus-visible) { z-index: 2; outline: 3px solid var(--focus-bar); outline-offset: -3px; box-shadow: inset 0 0 0 5px var(--focus-halo), 0 0 0 2px var(--focus-halo); }
 .g-bar span { display: block; height: 100%; background: var(--sx); pointer-events: none; }
 .g-bar.st0 { --sx: var(--s0); } .g-bar.st1 { --sx: var(--s1); }
 .g-bar.st2 { --sx: var(--s2); } .g-bar.st3 { --sx: var(--s3); } .g-bar.st4 { --sx: var(--s4); }
@@ -725,6 +736,7 @@ span.cal-ev { background: transparent; border: 1px dashed var(--accent); }
   .main { overflow: visible; padding: 0; background: #fff; }
   body { background: #fff; color: #000; }
   .card, .table-wrap, .gantt { border-color: #999; break-inside: avoid; }
+  .gantt .g-head { top: 0; }
 }
 
 /* Cor por projeto: o JS põe --proj (uma de --proj-1 a --proj-4) em cartões, linhas e cartões do quadro. A regra [style*="--proj"] .key::before

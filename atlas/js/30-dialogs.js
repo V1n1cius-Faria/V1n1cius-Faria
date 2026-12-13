@@ -10,6 +10,8 @@ function fkeyOf(el) {
   // o formulário dono entra na chave: "name" repetido ou botões sem atributos em formulários diferentes não se confundem
   const form = el.form && el.form.dataset ? el.form.dataset.form : '';
   if (form) attrs.unshift(`form=${form}`);
+  // a barra do Gantt e o título da mesma tarefa têm o mesmo data-act e data-id: a área separa os dois, para o foco voltar à barra
+  if (el.closest('.g-track')) attrs.unshift('area=gantt-barras');
   return `${el.tagName}|${attrs.join('&')}`;
 }
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';

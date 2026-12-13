@@ -30,18 +30,49 @@ function sanitizeUi() {
   if (ui.project !== 'all' && !proj(ui.project)) ui.project = 'all';
 }
 
-/* Gantt: ao abrir a visão, o trecho de hoje fica no centro da faixa; ao redesenhar a mesma visão, a rolagem horizontal fica onde estava */
-function prendeGantt(esquerda) {
+/* Gantt: ao abrir a visão, o trecho de hoje fica no centro da faixa; ao redesenhar a mesma visão com a mesma régua de datas, a rolagem horizontal fica onde estava */
+function prendeGantt(esquerda, inicioAntes) {
   const g = $('#main .gantt');
   const hoje = $('#main .g-today');
   if (!g) return;
-  if (esquerda != null) g.scrollLeft = esquerda;
+  // a régua começa no primeiro dia do período: se outro projeto mudou esse dia, a rolagem antiga deixaria o hoje atrás da coluna presa
+  if (esquerda != null && inicioAntes === g.dataset.inicio) g.scrollLeft = esquerda;
   else if (hoje) {
     // a coluna de tarefas (sticky) cobre o começo da faixa: o centro da parte visível fica em (largura + coluna) / 2
     const coluna = g.querySelector('.g-label');
     const colunaW = coluna ? coluna.offsetWidth : 0;
     g.scrollLeft = Math.max(0, hoje.offsetLeft - (g.clientWidth + colunaW) / 2);
   }
+  atualizaCabecalhoGantt();
+}
+
+/* Gantt: o cabeçalho de dias fica no topo da área que rola. Um sticky não serve aqui, porque o .gantt rola na horizontal e o prenderia a si mesmo.
+   Então a posição vertical é recalculada a cada rolagem: o cabeçalho desce dentro da caixa até a borda de cima da área visível, sem sair da caixa */
+function atualizaCabecalhoGantt() {
+  const g = $('#main .gantt');
+  const cabeca = g && g.querySelector('.g-head');
+  if (!g || !cabeca) return;
+  const main = $('#main');
+  const topo = main.scrollHeight > main.clientHeight ? main.getBoundingClientRect().top + main.clientTop : 0; // área que rola; sem rolagem própria, é a janela
+  const base = g.getBoundingClientRect().top + g.clientTop; // topo do cabeçalho sem deslocamento
+  const maximo = Math.max(0, g.clientHeight - cabeca.offsetHeight);
+  g.style.setProperty('--g-cab-y', `${Math.min(Math.max(0, topo - base), maximo)}px`);
+}
+
+/* Gantt: um controle focado que ficou atrás do cabeçalho de dias desce a área de rolagem até ficar 8 px abaixo dele. O scroll-padding (CSS) faz o navegador
+   fazer isso ao focar por Tab; este reforço cobre o foco por script e os casos em que o navegador não rola um controle que já aparece em parte */
+function revelaSobCabecalhoGantt(el) {
+  const g = el.closest('.gantt');
+  const cabeca = g && g.querySelector('.g-head');
+  if (!cabeca) return;
+  atualizaCabecalhoGantt();
+  const r = el.getBoundingClientRect();
+  const c = cabeca.getBoundingClientRect();
+  if (r.top >= c.bottom || r.bottom <= c.top) return; // fora da faixa do cabeçalho: nada escondido
+  const descer = c.bottom + 8 - r.top;
+  const main = $('#main');
+  if (main.scrollHeight > main.clientHeight) main.scrollTop -= descer; // no computador rola o #main
+  else window.scrollBy(0, -descer); // no celular a janela rola
 }
 
 function render() {
@@ -57,11 +88,12 @@ function render() {
   const scroll = mesmaVisao ? main.scrollTop : 0;
   const gantt = mesmaVisao ? main.querySelector('.gantt') : null;
   const ganttEsquerda = gantt ? gantt.scrollLeft : null;
+  const ganttInicio = gantt ? gantt.dataset.inicio : null;
   renderChrome();
   main.innerHTML = VIEW_FN[ui.view]();
   main.dataset.view = ui.view;
   main.scrollTop = scroll;
-  if (ui.view === 'gantt') prendeGantt(ganttEsquerda);
+  if (ui.view === 'gantt') prendeGantt(ganttEsquerda, ganttInicio);
   renderModal();
   if (ui.focusPending) {
     ui.focusPending = false;

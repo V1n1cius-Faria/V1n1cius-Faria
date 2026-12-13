@@ -746,6 +746,10 @@ document.addEventListener('focusin', (e) => {
   if (b.left < ini || (!cabe && b.right > fim)) g.scrollLeft += b.left - ini;
   else if (b.right > fim) g.scrollLeft += b.right - fim;
 });
+// Gantt: o cabeçalho de dias acompanha a rolagem da área (ou da janela, sem rolagem própria) e o tamanho da janela (ver atualizaCabecalhoGantt)
+document.addEventListener('scroll', (e) => { if (e.target === document || (e.target && e.target.id === 'main')) atualizaCabecalhoGantt(); }, true);
+window.addEventListener('resize', atualizaCabecalhoGantt);
+document.addEventListener('focusin', (e) => { if (e.target && e.target.closest && e.target.closest('.gantt')) revelaSobCabecalhoGantt(e.target); });
 document.addEventListener('focusout', (e) => {
   if (e.target && e.target.dataset && e.target.dataset.wbody !== undefined) wikiEditId = null; // ao sair da wiki, a próxima digitação vira outro desfazer
   const campo = e.target;

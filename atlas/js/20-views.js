@@ -467,7 +467,7 @@ function viewGantt() {
   const legenda = `<ul class="g-legend" aria-label="Legenda do Gantt">${STATUSES.map((s, k) => `<li><span class="g-bar st${k}" aria-hidden="true"></span>${esc(s)}</li>`).join('')}<li><span class="g-late" aria-hidden="true"></span>Atrasada</li><li><span class="g-bar prog" aria-hidden="true"><span style="width:60%"></span></span>Trecho cheio: progresso</li></ul>`;
   return `<div class="page-title"><h1>Gantt</h1><span class="muted">${fmtDate(min)} → ${fmtDate(max)}</span></div>
     ${legenda}
-    <div class="gantt">
+    <div class="gantt" data-inicio="${esc(min)}">
       <div class="g-head"><div class="g-label"><strong>Tarefa</strong></div><div class="g-days">${head}</div></div>
       <div style="position:relative">
         ${rows}
