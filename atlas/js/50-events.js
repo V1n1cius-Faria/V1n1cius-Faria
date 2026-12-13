@@ -157,8 +157,28 @@ function applyBulk(field, value) {
   if (skipped) warn(`${plural(skipped, 'tarefa não foi movida', 'tarefas não foram movidas')}: a sprint é de outro projeto.`);
 }
 
+/* Ações que criam, duplicam, iniciam ou concluem algo: um clique com ponteiro logo depois, na região do mesmo controle, não pode repetir a ação */
+const ACOES_SEM_REPETICAO = ['wiki-new', 'clone', 'sprint-start', 'sprint-close'];
+const JANELA_REPETICAO_MS = 1000; // passa de um duplo clique lento (cerca de 700 ms); um clique a mais de 1 s do último que valeu age normalmente
+const FOLGA_REPETICAO_PX = 6; // folga em volta do controle clicado, para a pequena variação do ponteiro entre dois cliques
+let ultimaAcaoSemRepeticao = null; // { regiao, t }: região do controle e timeStamp do último clique que valeu (ação ou repetição bloqueada)
+/* O primeiro clique redesenha a tela e o controle novo fica no mesmo lugar, então um segundo clique na mesma região cairia nele.
+   Não se usa a contagem de cliques do navegador (detail): com 700 ms de pausa o segundo clique chega com detail = 1. */
+function regiaoDoControle(el) {
+  const r = el.getBoundingClientRect();
+  return { x0: r.left - FOLGA_REPETICAO_PX, x1: r.right + FOLGA_REPETICAO_PX, y0: r.top - FOLGA_REPETICAO_PX, y1: r.bottom + FOLGA_REPETICAO_PX };
+}
+function cliqueRepetido(janela, e) {
+  if (!janela || e.timeStamp - janela.t >= JANELA_REPETICAO_MS) return false;
+  const r = janela.regiao;
+  return e.clientX >= r.x0 && e.clientX <= r.x1 && e.clientY >= r.y0 && e.clientY <= r.y1;
+}
 document.addEventListener('click', (e) => {
   flushPending();
+  // Todo clique encerra a janela anterior; abaixo, só um clique com ponteiro numa dessas ações (ou um repetido bloqueado) a abre de novo.
+  // Assim Desfazer, OK de confirmação, clique no overlay etc. não herdam a janela.
+  const janela = ultimaAcaoSemRepeticao;
+  ultimaAcaoSemRepeticao = null;
   if (e.target.id === 'modal') { closeModal(); return; }
   const dlg = e.target.closest('[data-dialog]');
   if (dlg && ui.modal && ui.modal.finish) { ui.modal.finish(dlg.dataset.dialog === 'ok'); return; }
@@ -172,6 +192,12 @@ document.addEventListener('click', (e) => {
   if (el.tagName === 'A') e.preventDefault();
   const act = el.dataset.act;
   const id = el.dataset.id;
+  // Clique com ponteiro na região de uma dessas ações, logo depois dela, é repetição: não age, e a janela recomeça neste clique
+  // (Concluir sprint logo após Iniciar; uma página ou cópia a mais). Enter e clique por script (detail = 0) não são bloqueados nem abrem a janela.
+  if (e.detail > 0) {
+    if (cliqueRepetido(janela, e)) { ultimaAcaoSemRepeticao = { regiao: janela.regiao, t: e.timeStamp }; e.preventDefault(); return; }
+    if (ACOES_SEM_REPETICAO.includes(act)) ultimaAcaoSemRepeticao = { regiao: regiaoDoControle(el), t: e.timeStamp };
+  }
 
   switch (act) {
     case 'theme': return toggleTheme();
