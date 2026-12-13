@@ -181,15 +181,23 @@ function burndown(sp) {
   const total = items.reduce((a, i) => a + unit(i), 0);
   const days = Math.max(1, diffDays(sp.start, sp.end) + 1);
   const t = today();
+  // Dia de fechamento de cada tarefa, calculado uma vez: localDay é caro e não depende do dia do gráfico
+  const fechoDe = items.map((i) => (CLOSED.includes(i.status) ? (i.closedAt ? localDay(i.closedAt) : '0000') : null));
+  const fechos = fechoDe.filter((f) => f !== null).sort(); // em ordem: o restante só muda quando um desses dias chega
+  const restanteEm = (day) => items.reduce((a, i, n) => {
+    const fechada = fechoDe[n] !== null && fechoDe[n] <= day;
+    return a + (fechada ? 0 : unit(i));
+  }, 0);
   const pts = [];
+  let proximo = 0; // índice, em `fechos`, do próximo fechamento ainda não contado
+  let restante = null; // restante do último dia calculado; recalculado só quando alguma tarefa fecha
   for (let d = 0; d < days; d++) {
     const day = addDays(sp.start, d);
     if (day > t || (sp.closedOn && day > sp.closedOn)) { pts.push(null); continue; } // depois de concluída, a sprint não tem mais pontos
-    const remaining = items.reduce((a, i) => {
-      const closedBy = CLOSED.includes(i.status) && (i.closedAt ? localDay(i.closedAt) : '0000') <= day;
-      return a + (closedBy ? 0 : unit(i));
-    }, 0);
-    pts.push(remaining);
+    let mudou = restante === null;
+    while (proximo < fechos.length && fechos[proximo] <= day) { proximo++; mudou = true; }
+    if (mudou) restante = restanteEm(day);
+    pts.push(restante);
   }
   return { total, days, pts };
 }
