@@ -281,7 +281,17 @@ document.addEventListener('click', (e) => {
     case 'sprint-start': {
       const s = sprint(id);
       if (activeSprint(s.projectId)) { warn('Já existe uma sprint ativa neste projeto. Conclua-a antes.'); return; }
-      return commit(() => { s.state = 'active'; }, `sprint iniciada (${s.name})`, true);
+      commit(() => { s.state = 'active'; }, `sprint iniciada (${s.name})`, true);
+      // o botão Iniciar sai ao redesenhar: o foco vai para Editar, no mesmo cartão, e não para a área principal.
+      // Editar e não Concluir sprint: um segundo Enter em Concluir fecharia a sprint sem confirmação (sem tarefas abertas)
+      const cartao = $$('section.card.sprint').find((el) => el.dataset.dropSprint === s.id);
+      const editar = cartao && cartao.querySelector('[data-act="sprint-edit"]');
+      if (editar) editar.focus();
+      return;
+    }
+    case 'sprint-edit': {
+      if (!sprint(id)) return;
+      return openModal({ type: 'sprint', id }); // nome e datas, em qualquer estado
     }
     case 'sprint-close': return sprintClose(id);
     case 'sprint-del': {
@@ -448,6 +458,20 @@ document.addEventListener('submit', (e) => {
       if (!name) { warn('Dê um nome para a sprint.'); return; }
       if (!d.start || !d.end || d.start > d.end) { warn('A data de início precisa ser anterior ou igual à data de fim.'); return; }
       return commit(() => db.sprints.push({ id: uid(), projectId: d.projectId, name: name.slice(0, 80), start: d.start, end: d.end, state: 'planned' }), 'sprint criada', true);
+    }
+    case 'sprint-edit': {
+      const cur = sprint(f.dataset.id); // lida agora: não há espera até a gravação, então outra aba não muda isso no meio
+      if (!cur) { warn('Esta sprint não existe mais. Nada foi alterado.'); return closeModal(true); }
+      const name = (d.name || '').trim();
+      if (!name) { warn('Dê um nome para a sprint.'); return; }
+      if (!d.start || !d.end) { warn('Informe as datas de início e de fim da sprint.'); return; }
+      if (d.start > d.end) { warn('A data de início precisa ser anterior ou igual à data de fim.'); return; }
+      const back = lastKey; // devolve o foco ao botão Editar do cartão, como ao fechar sem salvar
+      lastKey = '';
+      ui.modal = null;
+      commit(() => { cur.name = name.slice(0, 80); cur.start = d.start; cur.end = d.end; }, 'sprint alterada', true);
+      focusKey(back);
+      return;
     }
     case 'version': {
       const name = (d.name || '').trim();

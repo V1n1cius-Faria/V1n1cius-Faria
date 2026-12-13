@@ -95,6 +95,7 @@ O CSV de tarefas (Lista) e o de tempo (Relatórios) usam ponto e vírgula como s
 - **Desfazer só vale nesta aba e nesta sessão.** Ao recarregar a página, o histórico é perdido. Se outra aba salvar alterações, o histórico desta aba também é apagado, para não desfazer o trabalho dela.
 - **Duas abas editando ao mesmo tempo.** Não há fusão de alterações: se as duas abas gravarem quase ao mesmo tempo, vale a última gravação. Quando uma aba salva, a outra atualiza na hora.
 - **Status fixos** (Novo, Em andamento, Em revisão, Concluído, Cancelado). Qualquer transição é permitida, e ainda não dá para configurar status ou fluxos por projeto.
+- **Editar sprint:** o botão Editar do cartão muda nome e datas em qualquer estado, inclusive sprint concluída. Mudar as datas de uma sprint concluída também muda o burndown dela.
 - **Campos personalizados só no próprio projeto.** Subprojetos não os herdam, e não há campos globais.
 - **Busca livre não vê a descrição nem os campos personalizados.** Para eles, use `campo:valor`.
 - **Ainda não tem:** ranking manual no backlog, observadores e anexos, JQL completo, página de resumo por sprint (o burndown e a velocidade já estão em Relatórios), e agrupamento ou colunas de quadro por campo personalizado.

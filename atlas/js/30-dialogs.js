@@ -377,6 +377,17 @@ function versionDialogHtml(v) {
       <div class="dialog-actions"><button type="button" class="ghost" data-act="close">Cancelar</button><button type="submit" class="primary">Salvar</button></div>
     </form>`;
 }
+/* Nome e datas de uma sprint, em qualquer estado (inclusive concluída): o burndown usa start, end e closedOn */
+function sprintDialogHtml(s) {
+  return `<h2 id="modal-title" class="sr">Editar sprint ${esc(s.name)}</h2>
+    <form data-form="sprint-edit" data-id="${esc(s.id)}" class="form">
+      <h3 aria-hidden="true">Editar sprint</h3>
+      <label class="field"><span>Nome</span><input name="name" value="${esc(s.name)}" required data-autofocus></label>
+      <label class="field"><span>Início</span><input name="start" type="date" value="${esc(s.start)}" required></label>
+      <label class="field"><span>Fim</span><input name="end" type="date" value="${esc(s.end)}" required></label>
+      <div class="dialog-actions"><button type="button" class="ghost" data-act="close">Cancelar</button><button type="submit" class="primary">Salvar</button></div>
+    </form>`;
+}
 function confirmHtml(m) {
   return `<h2 id="modal-title">${esc(m.title)}</h2>
     <p>${esc(m.message)}</p>
@@ -422,6 +433,11 @@ function renderModal() {
     if (!v) { ui.modal = null; return renderModal(); }
     box.className = 'modal confirm';
     box.innerHTML = versionDialogHtml(v);
+  } else if (m.type === 'sprint') {
+    const s = sprint(m.id);
+    if (!s) { ui.modal = null; return renderModal(); }
+    box.className = 'modal confirm';
+    box.innerHTML = sprintDialogHtml(s);
   } else if (m.type === 'confirm') {
     box.className = 'modal confirm';
     box.setAttribute('role', 'alertdialog');

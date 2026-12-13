@@ -399,6 +399,7 @@ function sprintCard(s) {
       <h2 class="card-title" id="sp-${esc(s.id)}" style="margin:0">${esc(s.name)} <span class="muted small">${esc(proj(s.projectId)?.key)}</span></h2>
       <span class="pill plain">${SPRINT_STATE[s.state]}</span>
       <div class="grow"></div>
+      <button type="button" class="ghost small" data-act="sprint-edit" data-id="${esc(s.id)}">Editar<span class="sr"> ${esc(s.name)}</span></button>
       ${s.state === 'planned' ? `<button type="button" class="small" data-act="sprint-start" data-id="${esc(s.id)}">Iniciar<span class="sr"> ${esc(s.name)}</span></button>
         <button type="button" class="ghost danger small" data-act="sprint-del" data-id="${esc(s.id)}">Excluir<span class="sr"> ${esc(s.name)}</span></button>` : ''}
       ${s.state === 'active' ? `<button type="button" class="small" data-act="sprint-close" data-id="${esc(s.id)}">Concluir sprint<span class="sr"> ${esc(s.name)}</span></button>` : ''}
