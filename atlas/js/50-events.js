@@ -745,7 +745,9 @@ document.addEventListener('focusout', (e) => {
   remotePending = false;
   setTimeout(render, 0);
 });
-window.matchMedia && matchMedia('(prefers-color-scheme: dark)').addEventListener && matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (!localStorage.getItem(KEY_THEME)) applyTheme(null); });
+/* Sistema mudou de claro para escuro (ou o inverso): sem escolha da pessoa nesta aba, o app acompanha e o rótulo do botão é atualizado.
+   Confere data-theme e não o armazenamento: com o armazenamento bloqueado, ler localStorage lança erro e o botão ficava com o rótulo errado. */
+window.matchMedia && matchMedia('(prefers-color-scheme: dark)').addEventListener && matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (!document.documentElement.dataset.theme) applyTheme(null); });
 
 /* ---------- Início ---------- */
 initTheme();

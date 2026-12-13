@@ -112,11 +112,8 @@ function applyTheme(t) {
   if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t;
   else delete document.documentElement.dataset.theme;
   const b = $('#btn-theme');
-  if (b) {
-    const dark = currentTheme() === 'dark';
-    b.textContent = dark ? 'Modo claro' : 'Modo escuro';
-    b.setAttribute('aria-pressed', String(dark));
-  }
+  // o botão é um comando: o rótulo diz o que o clique faz. Sem aria-pressed, o nome nunca contradiz um estado
+  if (b) b.textContent = currentTheme() === 'dark' ? 'Modo claro' : 'Modo escuro';
 }
 function toggleTheme() {
   const next = currentTheme() === 'dark' ? 'light' : 'dark';
