@@ -67,7 +67,7 @@ function viewCalendar() {
   const startDow = new Date(first + 'T00:00:00Z').getUTCDay();
   const gridStart = addDays(first, -startDow);
   const byDay = new Map();
-  scoped().filter((i) => i.due && i.status !== 'Cancelado').forEach((i) => pushTo(byDay, i.due, { kind: 'issue', i }));
+  scoped().filter((i) => i.due && isOpen(i)).forEach((i) => pushTo(byDay, i.due, { kind: 'issue', i })); // legenda: prazos das tarefas abertas
   db.sprints.filter((s) => inScope(s.projectId)).forEach((s) => {
     pushTo(byDay, s.start, { kind: 'sprint', s, label: `Início ${s.name}` });
     pushTo(byDay, s.end, { kind: 'sprint', s, label: `Fim ${s.name}` });

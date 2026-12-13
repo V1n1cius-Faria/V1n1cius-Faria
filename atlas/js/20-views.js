@@ -393,7 +393,7 @@ function viewBoard() {
 function sprintCard(s) {
   const items = db.issues.filter((i) => i.sprintId === s.id);
   const pts = items.reduce((a, i) => a + (i.points ?? 0), 0);
-  const doneN = items.filter((i) => !isOpen(i)).length;
+  const doneN = items.filter((i) => i.status === 'Concluído').length; // "concluída" é só o status Concluído; Cancelado não entra
   return `<section class="card sprint ${s.state}" data-drop-sprint="${esc(s.id)}" aria-labelledby="sp-${esc(s.id)}">
     <div class="row">
       <h3 id="sp-${esc(s.id)}" style="margin:0">${esc(s.name)} <span class="muted small">${esc(proj(s.projectId)?.key)}</span></h3>
