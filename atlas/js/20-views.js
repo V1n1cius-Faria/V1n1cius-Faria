@@ -433,9 +433,11 @@ function viewBacklog() {
 
 /* ---------- Gantt ---------- */
 function viewGantt() {
-  const items = scoped().filter((i) => i.start || i.due)
+  const comDatas = scoped().filter((i) => i.start || i.due);
+  // início depois do prazo não tem intervalo: a tarefa fica fora do Gantt (sem barra de 8 px e fora da escala) até a data ser corrigida; o aviso ao carregar diz qual
+  const items = comDatas.filter((i) => !(i.start && i.due && i.start > i.due))
     .sort((a, b) => (a.start || a.due).localeCompare(b.start || b.due));
-  if (!items.length) return `<div class="page-title"><h1>Gantt</h1></div>${emptyState('Nenhuma tarefa com datas. Defina início ou prazo nas tarefas.')}`;
+  if (!items.length) return `<div class="page-title"><h1>Gantt</h1></div>${emptyState(comDatas.length ? 'Nenhuma tarefa com intervalo válido: o início está depois do prazo em todas. Corrija as datas na tarefa.' : 'Nenhuma tarefa com datas. Defina início ou prazo nas tarefas.')}`;
   const starts = items.map((i) => i.start || i.due);
   const ends = items.map((i) => i.due || i.start);
   const min = starts.reduce((a, b) => (a < b ? a : b));

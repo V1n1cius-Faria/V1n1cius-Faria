@@ -81,14 +81,34 @@ function seed() {
 /* ---------- Validação ao carregar ----------
    Backups parciais ou editados à mão não podem quebrar a tela. Ids fora do padrão seguro são trocados
    por ids novos, e todas as referências são trocadas juntas, para nada ficar apontando para o nada. */
-const isDay = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
+/* Dia do calendário no formato AAAA-MM-DD que existe: 30/02 e 29/02 de ano comum não existem, e ano com 5 dígitos não é aceito */
+const isDay = (s) => {
+  if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const [y, m, d] = s.split('-').map(Number);
+  if (m < 1 || m > 12) return false;
+  const bissexto = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  return d >= 1 && d <= [31, bissexto ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
+};
 const isIso = (s) => typeof s === 'string' && !Number.isNaN(Date.parse(s));
+/* Valor preenchido que não é um dia que existe (vazio não conta): data inexistente ou formato errado */
+const dataInvalida = (s) => s != null && s !== '' && !isDay(s);
+/* Ajustes e recusas da última validação (normalizeDb). Ajustes são frases para o aviso ao carregar ou importar;
+   recusas são os motivos pelos quais a importação não aceitou o arquivo. */
+let avisosDados = [];
+let recusasDados = [];
+/* Até três frases numa mensagem só; o resto vira "e mais N" */
+const resumoAvisos = (lista) => lista.slice(0, 3).join('; ') + (lista.length > 3 ? `; e mais ${lista.length - 3}` : '') + '.';
 const oneOf = (v, list, dflt) => (list.includes(v) ? v : dflt);
 /* Contador de chaves: inteiro de 0 a 1e12. Acima disso (JSON editado à mão), +1 deixaria de mudar o número,
    e a desambiguação de chaves repetidas poderia não terminar. */
 const KEY_COUNTER_MAX = 1e12;
 const counterOf = (v) => Math.min(KEY_COUNTER_MAX, Math.max(0, Math.floor(Number(v)) || 0));
-function normalizeDb(raw) {
+/* Validação. Carregamento (importando = false): corrige o que não pode ficar e anota em avisosDados.
+   Importação (importando = true): também recusa o arquivo quando a correção seria escolher uma data no lugar de outra
+   (sprint com data que não existe, início depois do fim ou do prazo): o motivo vai para recusasDados e devolve null. */
+function normalizeDb(raw, importando = false) {
+  avisosDados = [];
+  recusasDados = [];
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.projects) || !Array.isArray(raw.issues)) return null;
   const remap = new Map();
   const sid = (v) => { // nomes herdados de Object.prototype (constructor, __proto__) também ganham id novo: senão leriam o protótipo
@@ -143,22 +163,43 @@ function normalizeDb(raw) {
   if (!firstProj && ['issues', 'sprints', 'versions', 'fields', 'wiki'].some((k) => rows(raw[k]).length)) return null;
   const pref = (v) => { const x = sid(v); return pids.has(x) ? x : firstProj; };
 
-  d.sprints = firstProj ? rows(raw.sprints).map((s) => ({
-    id: s.id, projectId: pref(s.projectId), name: String(s.name || 'Sprint').slice(0, 80),
-    start: isDay(s.start) ? s.start : today(), end: isDay(s.end) ? s.end : today(),
-    state: oneOf(s.state, ['planned', 'active', 'closed'], 'planned'),
-    carried: Array.isArray(s.carried) ? s.carried.map((x) => sid(x)).filter(Boolean).slice(0, 500) : [], // tarefas abertas que saíram ao concluir a sprint
-    closedOn: isDay(s.closedOn) ? s.closedOn : null,
-  })) : [];
+  d.sprints = firstProj ? rows(raw.sprints).map((s) => {
+    const nome = String(s.name || 'Sprint').slice(0, 80);
+    // data vazia ou que não existe: ao carregar, entra hoje, com aviso. Na importação nada é inventado: o arquivo é recusado
+    const dataSprint = (v, campo) => {
+      if (isDay(v)) return v;
+      const vazia = v == null || v === '';
+      if (importando) recusasDados.push(vazia ? `sprint "${nome}": ${campo} vazio` : `sprint "${nome}": ${campo} "${v}" não existe no calendário`);
+      else avisosDados.push(vazia ? `sprint "${nome}": ${campo} vazio; ficou com a data de hoje` : `sprint "${nome}": ${campo} "${v}" não existe; ficou com a data de hoje`);
+      return today();
+    };
+    if (dataInvalida(s.closedOn)) avisosDados.push(`sprint "${nome}": data de conclusão "${s.closedOn}" não existe; ficou sem data`);
+    const inicio = dataSprint(s.start, 'início');
+    const fim = dataSprint(s.end, 'fim');
+    // início depois do fim: só com as duas datas no arquivo, e a mensagem mostra essas datas. A importação recusa o arquivo;
+    // ao carregar, a sprint fica como está, com aviso
+    if (isDay(s.start) && isDay(s.end) && s.start > s.end) {
+      const par = `início ${fmtDate(s.start)} é depois do fim ${fmtDate(s.end)}`;
+      if (importando) recusasDados.push(`sprint "${nome}": ${par}`);
+      else avisosDados.push(`sprint "${nome}": ${par}; ficou como está`);
+    }
+    return {
+      id: s.id, projectId: pref(s.projectId), name: nome, start: inicio, end: fim,
+      state: oneOf(s.state, ['planned', 'active', 'closed'], 'planned'),
+      carried: Array.isArray(s.carried) ? s.carried.map((x) => sid(x)).filter(Boolean).slice(0, 500) : [], // tarefas abertas que saíram ao concluir a sprint
+      closedOn: isDay(s.closedOn) ? s.closedOn : null,
+    };
+  }) : [];
   const activeByProj = new Set();
   d.sprints.forEach((s) => { // no máximo uma sprint ativa por projeto
     if (s.state !== 'active') return;
     if (activeByProj.has(s.projectId)) s.state = 'planned'; else activeByProj.add(s.projectId);
   });
-  d.versions = firstProj ? rows(raw.versions).map((v) => ({
-    id: v.id, projectId: pref(v.projectId), name: String(v.name || 'Versão').slice(0, 80),
-    due: isDay(v.due) ? v.due : '', description: String(v.description || ''),
-  })) : [];
+  d.versions = firstProj ? rows(raw.versions).map((v) => {
+    const nome = String(v.name || 'Versão').slice(0, 80);
+    if (dataInvalida(v.due)) avisosDados.push(`versão "${nome}": prazo "${v.due}" não existe; ficou sem prazo`);
+    return { id: v.id, projectId: pref(v.projectId), name: nome, due: isDay(v.due) ? v.due : '', description: String(v.description || '') };
+  }) : [];
   const sids = new Set(d.sprints.map((s) => s.id));
   const vids = new Set(d.versions.map((v) => v.id));
 
@@ -168,13 +209,14 @@ function normalizeDb(raw) {
     options: Array.isArray(f.options) ? [...new Set(f.options.map((o) => String(o).trim()).filter(Boolean))].slice(0, 50) : [],
   })) : [];
   const fieldMap = new Map(d.fields.map((f) => [f.id, f]));
-  const cleanCustom = (c, pid) => {
+  const cleanCustom = (c, pid, rotulo) => {
     const out = {};
     if (!c || typeof c !== 'object') return out;
     Object.entries(c).forEach(([k, v]) => {
       const fid = sid(k);
       const f = fieldMap.get(fid);
       if (!f || f.projectId !== pid) return;
+      if (f.type === 'date' && dataInvalida(v)) avisosDados.push(`tarefa ${rotulo}: campo "${f.name}" tinha a data "${v}", que não existe; ficou vazio`);
       const val = coerceCf(f, v);
       if (val !== '') out[fid] = val;
     });
@@ -204,8 +246,19 @@ function normalizeDb(raw) {
     createdAt: isIso(i.createdAt) ? i.createdAt : nowIso(), updatedAt: isIso(i.updatedAt) ? i.updatedAt : nowIso(),
     closedAt: isIso(i.closedAt) ? i.closedAt : null,
   })) : [];
+  // data que não existe fica sem data, com aviso. Início depois do prazo (o diálogo da tarefa também recusa): na importação
+  // o arquivo é recusado, porque não há como saber qual data está certa; ao carregar, as datas são mantidas, com aviso
   d.issues.forEach((i) => {
-    i.custom = cleanCustom(rawIssues.get(i.id).custom, i.projectId);
+    const r = rawIssues.get(i.id);
+    if (dataInvalida(r.start)) avisosDados.push(`tarefa ${i.key}: início "${r.start}" não existe; ficou sem data`);
+    if (dataInvalida(r.due)) avisosDados.push(`tarefa ${i.key}: prazo "${r.due}" não existe; ficou sem data`);
+    if (!i.start || !i.due || i.start <= i.due) return;
+    const par = `início ${fmtDate(i.start)} é depois do prazo ${fmtDate(i.due)}`;
+    if (importando) recusasDados.push(`tarefa ${i.key}: ${par}`);
+    else avisosDados.push(`tarefa ${i.key}: ${par} (fora do Gantt até corrigir)`);
+  });
+  d.issues.forEach((i) => {
+    i.custom = cleanCustom(rawIssues.get(i.id).custom, i.projectId, i.key);
     if (i.status === 'Concluído') i.done = 100; // concluída é 100%: corrige dados salvos antes dessa regra (ex.: 99%)
   });
   // sprint e versão só valem para tarefas do mesmo projeto (um vínculo entre projetos pode vir de dados antigos)
@@ -246,10 +299,13 @@ function normalizeDb(raw) {
   d.projects.forEach((p) => { // o próximo número de chave nunca repete uma existente
     p.counter = d.issues.reduce((m, i) => (i.projectId === p.id ? Math.max(m, i.number) : m), p.counter);
   });
-  d.time = rows(raw.time).filter((t) => iids.has(sid(t.issueId))).map((t) => ({
-    id: t.id, issueId: sid(t.issueId), userId: uids.has(sid(t.userId)) ? sid(t.userId) : d.meId,
-    hours: Math.max(0, num(t.hours)), date: isDay(t.date) ? t.date : today(), comment: String(t.comment || '').slice(0, 500),
-  }));
+  d.time = rows(raw.time).filter((t) => iids.has(sid(t.issueId))).map((t) => {
+    if (dataInvalida(t.date)) avisosDados.push(`lançamento de horas em ${imap.get(sid(t.issueId)).key}: data "${t.date}" não existe; ficou sem data`);
+    return {
+      id: t.id, issueId: sid(t.issueId), userId: uids.has(sid(t.userId)) ? sid(t.userId) : d.meId,
+      hours: Math.max(0, num(t.hours)), date: isDay(t.date) ? t.date : (dataInvalida(t.date) ? '' : today()), comment: String(t.comment || '').slice(0, 500),
+    };
+  });
   d.comments = rows(raw.comments).filter((c) => iids.has(sid(c.issueId))).map((c) => ({
     id: c.id, issueId: sid(c.issueId), userId: uids.has(sid(c.userId)) ? sid(c.userId) : d.meId,
     text: String(c.text || ''), at: isIso(c.at) ? c.at : nowIso(),
@@ -268,6 +324,7 @@ function normalizeDb(raw) {
     fType: oneOf(q.fType, TYPES, ''), fAssignee: String(q.fAssignee || ''), fSprint: String(q.fSprint || ''),
     sortKey: String(q.sortKey || 'number'), sortDir: q.sortDir === -1 ? -1 : 1,
   }));
+  if (recusasDados.length) return null; // importação recusada: nada é alterado (o motivo está em recusasDados)
   return d;
 }
 
@@ -284,7 +341,7 @@ function load() {
   }
   let d = null;
   try { d = normalizeDb(JSON.parse(raw)); } catch (_) { d = null; }
-  if (d) return { db: d, recovered: null };
+  if (d) return { db: d, recovered: null, avisos: avisosDados };
   const bk = backupUnreadable(raw);
   if (!bk) { // sem espaço para a cópia: não grava o exemplo por cima do conteúdo original
     pendingRaw = raw;

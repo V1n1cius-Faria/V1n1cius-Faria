@@ -172,9 +172,12 @@ function replaceDb(d, label) {
 }
 function importText(text) {
   let d = null;
-  try { d = normalizeDb(JSON.parse(text)); } catch (_) { d = null; }
+  recusasDados = []; avisosDados = []; // a validação de um arquivo anterior não vale para este
+  try { d = normalizeDb(JSON.parse(text), true); } catch (_) { d = null; }
+  if (!d && recusasDados.length) { warn(`Arquivo recusado: ${resumoAvisos(recusasDados)} Nada foi alterado.`); return; }
   if (!d) { warn('Arquivo inválido. Use um backup JSON exportado pelo Atlas. Nada foi alterado.'); return; }
   replaceDb(d, 'importação de dados');
+  if (avisosDados.length) warn(`Datas ajustadas na importação: ${resumoAvisos(avisosDados)}`);
 }
 /* Cópia de dados ilegíveis: baixa o texto original para conferir ou corrigir (depois, Importar JSON) */
 function downloadBackup(key, n) {

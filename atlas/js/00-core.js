@@ -172,3 +172,5 @@ function toast(msg, opts = {}) {
 function removerAvisosDesfazer() { $$('#toasts .toast[data-desfazer]').forEach((el) => el.remove()); }
 const notify = (msg, action) => toast(msg, action ? { action } : {});
 const warn = (msg) => toast(msg, { error: true });
+/* Aviso que já está na tela não se repete: o mesmo erro pode chegar duas vezes (ex.: Tab, e depois a saída do campo) */
+const warnSemRepetir = (msg) => { const box = $('#toasts'); if (!box || ![...box.children].some((el) => el.textContent === msg)) warn(msg); };

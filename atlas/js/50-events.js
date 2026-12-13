@@ -60,6 +60,7 @@ function createIssueFromForm(d, f) {
     return;
   }
   if (title.length > TITULO_MAX) { warn(MSG_TITULO_LIMITE); return; }
+  if ((d.start && !isDay(d.start)) || (d.due && !isDay(d.due))) { warn(MSG_DATA_INCOMPLETA); return; } // ano com mais de 4 dígitos: o navegador aceita, e aqui é recusado
   if (d.start && d.due && d.start > d.due) {
     guardarErro('start', { idErro: 'erro-datas', msg: MSG_DATAS, ancora: 'due' }); // a mensagem fica depois do par Início/Prazo
     guardarErro('due', { idErro: 'erro-datas', msg: MSG_DATAS, ancora: 'due' });
@@ -71,6 +72,8 @@ function createIssueFromForm(d, f) {
   for (const k of ['estimate', 'points']) { const v = String(d[k] ?? '').trim(); if (v && !NUMERO_DIGITADO.test(v)) { warn(MSG_NUMERO); return; } } // antes, o navegador recusava "-3"; agora o aviso é o mesmo nas duas telas
   const p = proj(d.projectId);
   if (!p) { warn('Selecione um projeto.'); return; }
+  // campo personalizado de data com ano de 5 dígitos: setCf o descartaria sem aviso, então a criação é recusada
+  if (fieldsOf(p.id).some((fl) => fl.type === 'date' && dataInvalida(d['cf_' + fl.id]))) { warn(MSG_DATA_INCOMPLETA); return; }
   const back = lastKey;
   lastKey = '';
   ui.modal = null;
@@ -278,7 +281,10 @@ document.addEventListener('click', (e) => {
       const h = num(bruto);
       if (!NUMERO_DIGITADO.test(bruto) || h <= 0) { warn('Informe a quantidade de horas, por exemplo 1,5.'); return; }
       if (h > LIMITE_HORAS) { warn(MSG_LIMITE_HORAS); return; } // recusa sem gravar: o valor digitado fica no campo para corrigir
-      const date = $('#t-d').value || today();
+      const campoData = $('#t-d');
+      if (campoData.validity && campoData.validity.badInput) { warn(MSG_DATA_INCOMPLETA); return; } // 31/02 digitado: o campo vem vazio, e hoje não entra no lugar
+      const date = campoData.value || today(); // campo vazio: hoje, como antes
+      if (!isDay(date)) { warn(MSG_DATA_INCOMPLETA); return; } // ano com mais de 4 dígitos
       const comment = $('#t-c').value.trim();
       if (comment.length > TEMPO_COMENTARIO_MAX) { warn(MSG_TEMPO_COMENTARIO_LIMITE); return; } // o texto fica no campo para encurtar
       ui.drafts['t-h'] = ''; ui.drafts['t-c'] = '';
@@ -482,6 +488,7 @@ document.addEventListener('submit', (e) => {
     case 'sprint': {
       const name = (d.name || '').trim();
       if (!name) { warn('Dê um nome para a sprint.'); return; }
+      if ((d.start && !isDay(d.start)) || (d.end && !isDay(d.end))) { warn(MSG_DATA_INCOMPLETA); return; }
       if (!d.start || !d.end || d.start > d.end) { warn('A data de início precisa ser anterior ou igual à data de fim.'); return; }
       return commit(() => db.sprints.push({ id: uid(), projectId: d.projectId, name: name.slice(0, 80), start: d.start, end: d.end, state: 'planned' }), 'sprint criada', true);
     }
@@ -491,6 +498,7 @@ document.addEventListener('submit', (e) => {
       const name = (d.name || '').trim();
       if (!name) { warn('Dê um nome para a sprint.'); return; }
       if (!d.start || !d.end) { warn('Informe as datas de início e de fim da sprint.'); return; }
+      if (!isDay(d.start) || !isDay(d.end)) { warn(MSG_DATA_INCOMPLETA); return; } // ano com mais de 4 dígitos
       if (d.start > d.end) { warn('A data de início precisa ser anterior ou igual à data de fim.'); return; }
       const back = lastKey; // devolve o foco ao botão Editar do cartão, como ao fechar sem salvar
       lastKey = '';
@@ -502,6 +510,7 @@ document.addEventListener('submit', (e) => {
     case 'version': {
       const name = (d.name || '').trim();
       if (!name) { warn('Dê um nome para a versão.'); return; }
+      if (d.due && !isDay(d.due)) { warn(MSG_DATA_INCOMPLETA); return; }
       return commit(() => db.versions.push({ id: uid(), projectId: d.projectId, name: name.slice(0, 80), due: d.due || '', description: (d.description || '').slice(0, 300) }), 'versão criada', true);
     }
     case 'version-edit': {
@@ -509,6 +518,7 @@ document.addEventListener('submit', (e) => {
       const name = (d.name || '').trim();
       if (!v) return;
       if (!name) { warn('Dê um nome para a versão.'); return; }
+      if (d.due && !isDay(d.due)) { warn(MSG_DATA_INCOMPLETA); return; }
       ui.modal = null;
       return commit(() => { v.name = name.slice(0, 80); v.due = d.due || ''; v.description = (d.description || '').slice(0, 300); }, 'versão alterada', true);
     }
@@ -602,10 +612,13 @@ function onChange(e) {
   if (ds.cf !== undefined) { // campo personalizado, na tarefa aberta
     const iid = ds.id; const fid = ds.cf;
     const raw = el.value;
+    const incompleta = !!(el.validity && el.validity.badInput); // 31/02 digitado: o valor do campo vem vazio
     const apply = () => { // busca de novo: outra aba pode ter salvado enquanto o campo esperava o clique
       const i = issue(iid);
       const fl = db.fields.find((x) => x.id === fid);
       if (!i || !fl || fl.projectId !== i.projectId) return;
+      // data impossível ou incompleta não apaga o valor gravado: avisa e volta ao valor gravado. Campo vazio é apagar de propósito
+      if (fl.type === 'date' && (incompleta || (raw !== '' && !isDay(raw)))) { warnSemRepetir(MSG_DATA_INCOMPLETA); return render(); }
       const next = coerceCf(fl, raw);
       if (next === (i.custom[fl.id] ?? '')) return;
       commit(() => {
@@ -630,6 +643,7 @@ function onChange(e) {
       if (field === 'done') { commit(() => applyField(i, 'done', val), 'progresso alterado'); return; }
       const labels = { title: 'título alterado', description: 'descrição alterada', status: 'status alterado', priority: 'prioridade alterada', type: 'tipo alterado', assigneeId: 'responsável alterado', sprintId: 'sprint alterada', versionId: 'versão alterada', parentId: 'tarefa pai alterada', labels: 'rótulos alterados', start: 'início alterado', due: 'prazo alterado', estimate: 'estimativa alterada', points: 'pontos alterados' };
       if ((field === 'start' || field === 'due') && val === (i[field] || '')) return; // data igual à gravada: nada a salvar
+      if ((field === 'start' || field === 'due') && val && !isDay(val)) { warnSemRepetir('Data inválida: a alteração não foi salva e o campo voltou à data gravada.'); return render(); } // ano com mais de 4 dígitos ou dia que não existe
       if ((field === 'estimate' || field === 'points') && String(val).trim() !== '' && !NUMERO_DIGITADO.test(String(val).trim())) { warn(MSG_NUMERO); return render(); } // volta ao valor gravado
       if (field === 'title' && val.trim().length > TITULO_MAX) { warn(MSG_TITULO_LIMITE); return; } // o texto fica no campo para encurtar
       if (field === 'title') soltarErro('title'); // título gravado: o erro de título vazio não vale mais
@@ -680,7 +694,7 @@ function onChange(e) {
 }
 document.addEventListener('change', (e) => {
   const alvo = e.target;
-  if (alvo && alvo.type === 'date' && alvo.dataset && alvo.dataset.field) return; // data do detalhe: o Chrome dispara change a cada segmento; grava-se quando o foco sai (ver focusout)
+  if (alvo && alvo.type === 'date' && alvo.dataset && (alvo.dataset.field || alvo.dataset.cf !== undefined)) return; // data do detalhe ou campo personalizado: o Chrome dispara change a cada segmento (com o foco já fora do campo, em alguns casos); grava-se quando o foco sai (ver focusout)
   onChange(e);
 });
 
@@ -729,12 +743,12 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.key === 'Escape' && ui.modal) {
     e.preventDefault();
-    const ativo = document.activeElement; // data digitada no detalhe é gravada ao sair do campo, antes de o diálogo fechar
-    if (ativo && ativo.type === 'date' && ativo.dataset && ativo.dataset.field) ativo.blur();
+    const ativo = document.activeElement; // data digitada no detalhe ou no campo personalizado é gravada ao sair do campo, antes de o diálogo fechar
+    if (ativo && ativo.type === 'date' && ativo.dataset && (ativo.dataset.field || ativo.dataset.cf !== undefined)) ativo.blur();
     closeModal(); return;
   }
-  if ((e.key === 'Tab' || e.key === 'Enter') && e.target && e.target.type === 'date' && e.target.dataset && e.target.dataset.field) {
-    // data do detalhe: Enter e Tab gravam o que foi digitado. O Tab leva o foco ao campo seguinte, porque o Chrome
+  if ((e.key === 'Tab' || e.key === 'Enter') && e.target && e.target.type === 'date' && e.target.dataset && (e.target.dataset.field || e.target.dataset.cf !== undefined)) {
+    // data do detalhe ou campo personalizado: Enter e Tab gravam o que foi digitado. O Tab leva o foco ao campo seguinte, porque o Chrome
     // mandaria o foco para o ícone do calendário, que está dentro do próprio campo (e não sairia dele).
     const campo = e.target;
     if (campo.validity && campo.validity.badInput) { // data incompleta ou inválida (ex.: 31/02): não grava, e o foco fica no campo
@@ -863,11 +877,11 @@ document.addEventListener('focusin', (e) => { if (e.target && e.target.closest &
 document.addEventListener('focusout', (e) => {
   if (e.target && e.target.dataset && e.target.dataset.wbody !== undefined) wikiEditId = null; // ao sair da wiki, a próxima digitação vira outro desfazer
   const campo = e.target;
-  if (campo && campo.type === 'date' && campo.dataset && campo.dataset.field) { // data do detalhe: grava quando o foco realmente sai do campo
+  if (campo && campo.type === 'date' && campo.dataset && (campo.dataset.field || campo.dataset.cf !== undefined)) { // data do detalhe ou campo personalizado: grava quando o foco realmente sai do campo
     setTimeout(() => {
       if (document.activeElement === campo) return; // o foco continua no campo: não é uma saída
-      if (campo.validity && campo.validity.badInput) { warn(MSG_DATA_INCOMPLETA); return; }
-      onChange({ target: campo });
+      if (campo.dataset.field && campo.validity && campo.validity.badInput) { warn(MSG_DATA_INCOMPLETA); return; }
+      onChange({ target: campo }); // campo personalizado com data incompleta: onChange avisa e mantém o valor gravado
     }, 0);
   }
   if (!remotePending) return;
@@ -888,4 +902,5 @@ initTheme();
   render();
   if (loaded.blocked) warn('Os dados salvos estão ilegíveis e não há espaço para guardar uma cópia. Nada será gravado por cima deles. Libere espaço e recarregue a página, ou use Administração → Baixar dados ilegíveis.');
   else if (ui.recovered) notify('Os dados salvos estavam ilegíveis. O texto original foi guardado: veja em Administração.', { label: 'Abrir Administração', run: () => { ui.view = 'admin'; render(); } });
+  if (loaded.avisos && loaded.avisos.length) warn(`Datas com problema nos dados salvos: ${resumoAvisos(loaded.avisos)}`);
 }
