@@ -380,7 +380,8 @@ section[aria-labelledby="h-soon"] .row-i .link-btn, section[aria-labelledby="h-m
 .tbl tbody tr:last-child td { border-bottom: none; }
 /* Cabeçalho em caixa-alta pequena, peso 600, cor de texto secundária, sobre uma faixa cinza muito clara; as linhas se separam por filetes */
 .tbl th { color: var(--text-muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; background: var(--surface-2); }
-.tbl th button.th-btn { background: none; border: none; padding: 0; color: inherit; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; box-shadow: none; }
+/* Botão de ordenação: a área de toque tem 24 px de altura (mínimo WCAG 2.2); o texto continua do mesmo tamanho */
+.tbl th button.th-btn { background: none; border: none; padding: 0; min-height: 24px; color: inherit; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; box-shadow: none; }
 .tbl tfoot th { text-transform: none; letter-spacing: 0; color: var(--text); }
 .tbl th button.th-btn:hover { text-decoration: underline; background: none; }
 .tbl tbody tr:hover { background: var(--hover); }
@@ -681,6 +682,8 @@ span.cal-ev { background: transparent; border: 1px dashed var(--accent); }
   .lista td.check { grid-column: 2; grid-row: 1; justify-self: end; width: auto; }
   .lista td:nth-child(2) { grid-column: 1; grid-row: 1; }
   .lista td.title-cell { grid-column: 1 / -1; grid-row: 2; font-size: 14px; font-weight: 500; }
+  /* Título que abre a tarefa: a área de toque tem pelo menos 24 px de altura e de largura (WCAG 2.2); o texto não muda, só a área do botão */
+  .lista td.title-cell .link-btn { min-height: 24px; min-width: 24px; }
   .lista .bar.sm { display: block; width: 100%; }
   /* Filtros no celular: dois por linha; a busca e a ordenação ocupam a linha toda. Campos e botões com 35 px */
   .toolbar > select, .toolbar > button { flex: 1 1 calc(50% - 4px); min-width: 0; }
@@ -708,7 +711,11 @@ span.cal-ev { background: transparent; border: 1px dashed var(--accent); }
   /* Gantt no celular: o nome quebra em até duas linhas, com a chave em cima; a barra continua centrada na linha */
   .grow-row .g-label { flex-wrap: wrap; row-gap: 2px; white-space: normal; padding: 6px 10px; }
   .grow-row .g-label .key { flex-basis: 100%; }
-  .grow-row .g-label .link-btn { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.3; }
+  .grow-row .g-label .link-btn { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.3; min-height: 24px; min-width: 24px; }
+  /* A barra inteira é o alvo: no celular tem 24 px de altura e de largura mínima (uma tarefa de um dia mede 22 px), centrada na faixa de 40 px. Acima de 600 px continua como está */
+  .grow-row .g-bar { top: 8px; height: 24px; min-width: 24px; }
+  /* A barra Cancelado tem borda tracejada de 1 px, que desconta 1 px de cada lado do botão: com 26 px de altura e de largura, o alvo fica com 24 px */
+  .grow-row .g-bar.st4 { top: 7px; height: 26px; min-width: 26px; }
   /* Painel: no celular os cartões de projeto empilham numa coluna só, sem faixa com rolagem horizontal (WCAG 1.4.10) */
   .proj-grid { grid-template-columns: minmax(0, 1fr); }
   /* Relatórios, carga por pessoa: cabeçalhos em duas linhas e células mais estreitas, para a tabela caber no cartão de 390 px */
