@@ -220,7 +220,8 @@ function normalizeDb(raw) {
   d.issues.forEach((i) => {
     const r = rawIssues.get(i.id);
     const parent = sid(r.parentId);
-    i.parentId = iids.has(parent) && parent !== i.id ? parent : null;
+    const tarefaPai = imap.get(parent); // tarefa pai do mesmo projeto: vínculo entre projetos (dado antigo) vira "sem pai"
+    i.parentId = tarefaPai && parent !== i.id && tarefaPai.projectId === i.projectId ? parent : null;
     i.relations = i.relations.filter((x) => iids.has(x.targetId) && x.targetId !== i.id);
     // sem relações duplicadas (mesmo tipo e mesmo alvo)
     const seenRel = new Set();
@@ -537,11 +538,17 @@ function applyField(i, field, v) {
   }
   i.updatedAt = nowIso();
 }
-/* Mover para outro projeto: recebe nova chave e perde sprint, versão e pai (que são do projeto antigo) */
+/* Mover para outro projeto: recebe nova chave e perde sprint, versão e pai (que são do projeto antigo).
+   As subtarefas que ficam no projeto antigo perdem esta tarefa como pai: pai e subtarefa são do mesmo projeto. */
 function moveToProject(i, pid) {
   const p = proj(pid);
   if (!p || p.id === i.projectId) return;
   const old = proj(i.projectId);
+  childrenOf(i.id).filter((k) => k.projectId !== pid).forEach((k) => {
+    k.parentId = null;
+    logAct(k, `perdeu a tarefa pai ${i.key}, que foi movida para ${p.name}`);
+    k.updatedAt = nowIso();
+  });
   p.counter = (p.counter || 0) + 1;
   const oldKey = i.key;
   i.projectId = pid;
@@ -554,15 +561,17 @@ function moveToProject(i, pid) {
   logAct(i, `moveu de ${oldKey} (${old ? old.name : ''}) para ${p.name}`);
   i.updatedAt = nowIso();
 }
-/* Duplicar: copia os campos de planejamento; não copia tempo, comentários nem histórico */
+/* Duplicar: copia os campos de planejamento; não copia tempo, comentários nem histórico.
+   A cópia não entra numa sprint já concluída: nesse caso fica no backlog. */
 function cloneIssue(i) {
   const p = proj(i.projectId);
   p.counter = (p.counter || 0) + 1;
+  const sp = sprint(i.sprintId);
   const c = blankIssue({
     key: `${p.key}-${p.counter}`, number: p.counter, projectId: i.projectId, type: i.type,
     title: `Cópia de ${i.title}`.slice(0, 300), description: i.description, status: 'Novo', priority: i.priority,
     assigneeId: i.assigneeId, reporterId: db.meId, labels: [...i.labels], start: i.start, due: i.due,
-    estimate: i.estimate, points: i.points, done: 0, parentId: i.parentId, sprintId: i.sprintId,
+    estimate: i.estimate, points: i.points, done: 0, parentId: i.parentId, sprintId: sp && sp.state !== 'closed' ? sp.id : null,
     versionId: i.versionId, relations: [], custom: { ...(i.custom || {}) },
   });
   db.issues.push(c);
