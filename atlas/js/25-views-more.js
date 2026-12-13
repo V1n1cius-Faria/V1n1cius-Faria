@@ -74,17 +74,23 @@ function viewCalendar() {
   });
   const t = today();
   const monthName = new Date(first + 'T12:00:00Z').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-  const heads = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((d) => `<div class="cal-h" aria-hidden="true">${d}</div>`).join('');
+  const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  const heads = DIAS.map((d) => `<div class="cal-h" aria-hidden="true">${d}</div>`).join('');
+  // No celular o cabeçalho some: cada bloco traz o dia da semana, e os dias de outro mês trazem também o mês
+  const semPrazos = ![...byDay].some(([day, evs]) => day.slice(0, 7) === base && evs.length);
   const cells = Array.from({ length: 42 }, (_, k) => {
     const day = addDays(gridStart, k);
     const out = day.slice(0, 7) !== base;
     const evs = byDay.get(day) || [];
-    const shown = evs.slice(0, 4).map((e) => (e.kind === 'issue'
-      ? `<button type="button" class="cal-ev ${isOverdue(e.i) ? 'late' : ''}" data-act="open" data-id="${esc(e.i.id)}" title="${esc(e.i.key)} · ${esc(e.i.title)}">${esc(e.i.key)} ${esc(e.i.title)}</button>`
-      : `<span class="cal-ev" title="${esc(e.s.name)}">${esc(e.label)}</span>`)).join('');
+    const dt = new Date(day + 'T12:00:00Z');
+    const rotulo = DIAS[dt.getUTCDay()] + (out ? ', ' + dt.toLocaleDateString('pt-BR', { month: 'short', timeZone: 'UTC' }) : '');
+    const chips = evs.map((e) => (e.kind === 'issue'
+      ? `<button type="button" class="cal-ev ${isOverdue(e.i) ? 'late' : ''}" data-act="open" data-id="${esc(e.i.id)}" title="${esc(e.i.key)} · ${esc(e.i.title)}">${esc(e.i.key)} ${esc(e.i.title)}${isOverdue(e.i) ? '<span class="sr"> (atrasada)</span>' : ''}</button>`
+      : `<span class="cal-ev" title="${esc(e.s.name)}">${esc(e.label)}</span>`));
+    // A grade mostra 4 por dia; as demais ficam em .cal-resto, oculta na grade e visível na lista do celular (até 600 px), para nenhuma tarefa sumir
     return `<div class="cal-d ${out ? 'out' : ''} ${day === t ? 'today' : ''}">
-      <span class="cal-n">${Number(day.slice(8))}</span>${shown}
-      ${evs.length > 4 ? `<span class="small muted">+${evs.length - 4} mais</span>` : ''}
+      <span class="cal-n">${Number(day.slice(8))}</span><span class="cal-dw" aria-hidden="true">${rotulo}</span>${chips.slice(0, 4).join('')}
+      ${evs.length > 4 ? `<div class="cal-resto">${chips.slice(4).join('')}</div><span class="small muted cal-mais">+${evs.length - 4} mais</span>` : ''}
       <span class="sr">${fmtDate(day)}: ${plural(evs.length, 'item', 'itens')}</span>
     </div>`;
   }).join('');
@@ -94,7 +100,7 @@ function viewCalendar() {
       <button type="button" class="ghost small" data-act="cal-nav" data-dir="1">Próximo mês →</button>
       <h2 class="sec" style="margin:0 0 0 8px;text-transform:none;font-size:16px;color:var(--text)">${esc(monthName)}</h2></div>
     <p class="muted small">Prazos das tarefas abertas (em vermelho, os atrasados) e datas de início e fim das sprints.</p>
-    <div class="cal" role="group" aria-label="${esc(monthName)}">${heads}${cells}</div>`;
+    <div class="cal" role="group" aria-label="${esc(monthName)}">${heads}${semPrazos ? '<p class="cal-vazio">Nenhum prazo nem sprint neste mês.</p>' : ''}${cells}</div>`;
 }
 
 /* ---------- Relatórios ---------- */

@@ -345,7 +345,7 @@ function viewLista() {
           <td data-label="Status">${statusPill(i.status)}</td>
           <td data-label="Prioridade">${prioTag(i.priority)}</td>
           <td data-label="Responsável">${avatar(i.assigneeId)} ${esc(userName(i.assigneeId))}</td>
-          <td class="${isOverdue(i) ? 'late' : ''}" data-label="Prazo">${fmtDate(i.due)}</td>
+          <td class="${isOverdue(i) ? 'late' : ''}" data-label="Prazo">${isOverdue(i) ? '<span class="sr">Atrasada: </span>' : ''}${fmtDate(i.due)}</td>
           <td data-label="Progresso"><span class="bar sm" role="img" aria-label="${pr}%"><span style="width:${pr}%"></span></span> ${pr}%</td>
           <td data-label="Tempo">${fmtH(spentOf(i.id))}</td>
           <td data-label="Pontos">${i.points == null ? '' : fmtN(i.points)}</td>${cfCols.map((f) => `<td data-label="${esc(f.name)}">${esc(cfValue(i, f))}</td>`).join('')}
