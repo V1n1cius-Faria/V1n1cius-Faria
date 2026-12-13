@@ -134,7 +134,7 @@ button kbd { color: inherit; background: color-mix(in srgb, currentColor 12%, tr
 a { color: var(--link); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 /* Hierarquia mais formal: título sóbrio, títulos de cartão em peso 600; rótulos de seção em caixa-alta, de 12 px */
 h1 { font-size: 24px; margin: 0; letter-spacing: -.01em; font-weight: 600; line-height: 1.25; }
-h3 { margin: 0 0 14px; font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+h3, .card-title { margin: 0 0 14px; font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
 h4 { margin: 20px 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; color: var(--text-muted); }
 .muted { color: var(--text-muted); }
 .small { font-size: 12px; }
@@ -461,7 +461,7 @@ section[aria-labelledby="h-soon"] .row-i .link-btn, section[aria-labelledby="h-m
 .sprint.closed { background: var(--surface-2); }
 .sprint.closed .stack { opacity: .85; }
 /* Nome de sprint sem espaço quebra dentro do título do cartão, sem alargar o cartão nem a área principal */
-.sprint h3 { overflow-wrap: anywhere; }
+.sprint h2, .sprint h3 { overflow-wrap: anywhere; }
 
 /* Gantt: a cor mostra o status (legenda acima do quadro); tracejado = Cancelado; trecho cheio = progresso; ▲ = atrasada */
 .gantt {

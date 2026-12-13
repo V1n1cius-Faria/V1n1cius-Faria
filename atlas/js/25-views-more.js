@@ -9,7 +9,7 @@ function viewRoadmap() {
     const live = items.filter((i) => i.status !== 'Cancelado' && !childrenOf(i.id).length);
     const pct = live.length ? Math.round(live.reduce((a, i) => a + progressOf(i), 0) / live.length) : 0;
     return `<section class="card" aria-label="${esc(title)}">
-      <div class="row"><h3 style="margin:0">${esc(title)}</h3><div class="grow"></div>${actHtml}</div>
+      <div class="row"><h2 class="card-title" style="margin:0">${esc(title)}</h2><div class="grow"></div>${actHtml}</div>
       <div class="small muted" style="margin:4px 0">${sub}</div>
       <div class="bar" role="img" aria-label="${pct}% concluído"><span style="width:${pct}%"></span></div>
       <div class="small muted">${pct}% concluído · ${plural(items.length, 'tarefa', 'tarefas')}</div>
@@ -20,8 +20,8 @@ function viewRoadmap() {
     const items = db.issues.filter((i) => i.versionId === v.id);
     const late = v.due && v.due < today() && items.some(isOpen);
     const sub = `${esc(proj(v.projectId)?.key)} · ${v.description ? esc(v.description) + ' · ' : ''}<span class="${late ? 'late' : ''}">${v.due ? 'Entrega: ' + fmtDate(v.due) : 'Sem data'}</span>`;
-    const acts = `<button type="button" class="ghost small" data-act="version-edit" data-id="${esc(v.id)}">Editar</button>
-      <button type="button" class="ghost danger small" data-act="version-del" data-id="${esc(v.id)}">Excluir</button>`;
+    const acts = `<button type="button" class="ghost small" data-act="version-edit" data-id="${esc(v.id)}">Editar<span class="sr"> versão ${esc(v.name)}</span></button>
+      <button type="button" class="ghost danger small" data-act="version-del" data-id="${esc(v.id)}">Excluir<span class="sr"> versão ${esc(v.name)}</span></button>`;
     return cardFor(v.name, sub, items, acts);
   }).join('');
   const semVersao = scoped().filter((i) => !i.versionId && isOpen(i));
@@ -53,7 +53,7 @@ function viewWiki() {
       </div>
       <div class="split">
         <label class="field"><span>Conteúdo (Markdown)</span><textarea data-wbody="${esc(cur.id)}" placeholder="Escreva em Markdown">${esc(cur.body)}</textarea></label>
-        <div><h4 style="margin-top:0">Pré-visualização</h4><div class="md" id="wiki-prev">${md(cur.body)}</div></div>
+        <div><h2 class="sec" style="margin:0 0 8px">Pré-visualização</h2><div class="md" id="wiki-prev">${md(cur.body, 2)}</div></div>
       </div>
     </div>` : emptyState('Crie uma página para começar.');
   return `<div class="page-title"><h1>Wiki</h1><div class="grow"></div><button type="button" class="primary" data-act="wiki-new">+ Nova página</button></div>
@@ -148,11 +148,11 @@ function viewReports() {
 
   return `<div class="page-title"><h1>Relatórios</h1></div>
     <div class="grid2">
-      <section class="card" aria-labelledby="r-status"><h3 id="r-status">Tarefas por status</h3>${bars(byStatus)}</section>
-      <section class="card" aria-labelledby="r-prio"><h3 id="r-prio">Tarefas por prioridade</h3>${bars(byPrio)}</section>
+      <section class="card" aria-labelledby="r-status"><h2 class="card-title" id="r-status">Tarefas por status</h2>${bars(byStatus)}</section>
+      <section class="card" aria-labelledby="r-prio"><h2 class="card-title" id="r-prio">Tarefas por prioridade</h2>${bars(byPrio)}</section>
     </div>
     <section class="card" aria-labelledby="r-time" style="margin-top:14px">
-      <div class="row" style="margin-bottom:10px"><h3 id="r-time" style="margin:0">Tempo registrado</h3><div class="grow"></div>
+      <div class="row" style="margin-bottom:10px"><h2 class="card-title" id="r-time" style="margin:0">Tempo registrado</h2><div class="grow"></div>
         <button type="button" class="ghost small" data-act="csv-time">Exportar CSV</button></div>
       <div class="form-inline" style="margin-bottom:12px">
         <label class="field"><span>De</span><input type="date" data-rep-time="from" value="${esc(ui.timeFrom)}"></label>
@@ -163,13 +163,13 @@ function viewReports() {
       </div>
       ${timeTable}
     </section>
-    <section class="card" aria-labelledby="r-vel" style="margin-top:14px"><h3 id="r-vel">Velocidade por sprint concluída</h3>
+    <section class="card" aria-labelledby="r-vel" style="margin-top:14px"><h2 class="card-title" id="r-vel">Velocidade por sprint concluída</h2>
       ${velocity.length ? bars(velocity.map(([n, v]) => [n, v, 'st3'])) : '<p class="muted">Conclua uma sprint para ver a velocidade (pontos concluídos).</p>'}
     </section>
-    <section class="card" aria-labelledby="r-people" style="margin-top:14px"><h3 id="r-people">Carga por pessoa</h3>
+    <section class="card" aria-labelledby="r-people" style="margin-top:14px"><h2 class="card-title" id="r-people">Carga por pessoa</h2>
       ${peopleRows ? `<div class="table-wrap"><table class="tbl small pessoas"><caption class="sr">Carga por pessoa</caption><thead><tr><th scope="col">Pessoa</th><th scope="col">Abertas</th><th scope="col">Pontos abertos</th><th scope="col">Horas registradas</th></tr></thead><tbody>${peopleRows}</tbody></table></div>` : '<p class="muted">Sem dados.</p>'}
     </section>
-    <section class="card" aria-labelledby="r-burn" style="margin-top:14px"><div class="row" style="margin-bottom:10px"><h3 id="r-burn" style="margin:0">Burndown</h3><div class="grow"></div>
+    <section class="card" aria-labelledby="r-burn" style="margin-top:14px"><div class="row" style="margin-bottom:10px"><h2 class="card-title" id="r-burn" style="margin:0">Burndown</h2><div class="grow"></div>
       ${rs ? `<label class="sr" for="rep-sprint">Sprint do burndown</label><select id="rep-sprint" data-rep="sprint">${optHtml(sprints.map((s) => [s.id, s.name]), rs.id, null)}</select>` : ''}</div>
       ${rs ? burndownSvg(rs) : emptyState('Crie uma sprint para ver o burndown.')}
     </section>`;
@@ -247,12 +247,12 @@ function viewAdmin() {
     </li>`).join('');
   const recov = recoveryKeys();
   const pendingHtml = pendingRaw != null ? `<section class="card" aria-labelledby="a-pend" style="border-color:var(--warning)">
-      <h3 id="a-pend">Dados salvos ilegíveis</h3>
+      <h2 class="card-title" id="a-pend">Dados salvos ilegíveis</h2>
       <p class="small">Os dados salvos neste navegador não puderam ser lidos, e não há espaço para guardar uma cópia. Nada foi gravado por cima deles. Libere espaço e recarregue a página, ou baixe o arquivo agora para conferir.</p>
       <div class="inline"><button type="button" class="ghost small" data-act="pending-download">Baixar dados ilegíveis</button></div>
     </section>` : '';
   const recovHtml = recov.length ? `<section class="card" aria-labelledby="a-rec" style="border-color:var(--warning)">
-      <h3 id="a-rec">Cópias de dados ilegíveis</h3>
+      <h2 class="card-title" id="a-rec">Cópias de dados ilegíveis</h2>
       <p class="small">Os dados salvos antes não puderam ser lidos, e o texto original ficou guardado neste navegador. Para conferir, baixe a cópia. Para trazê-la de volta, corrija o arquivo e use Importar JSON, mais abaixo. Descartar apaga a cópia.</p>
       <ul class="rows" style="list-style:none;padding:0;margin:0">${recov.map((k, n) => `<li class="row-i">
           <span class="grow">Cópia ${n + 1}</span>
@@ -262,7 +262,7 @@ function viewAdmin() {
     </section>` : '';
   return `<div class="page-title"><h1>Administração</h1></div>
     ${pendingHtml}${recovHtml}
-    <section class="card" aria-labelledby="a-proj"><h3 id="a-proj">Projetos</h3>
+    <section class="card" aria-labelledby="a-proj"><h2 class="card-title" id="a-proj">Projetos</h2>
       <div class="table-wrap" style="margin-bottom:12px"><table class="tbl small">
         <caption class="sr">Projetos cadastrados</caption>
         <thead><tr><th scope="col">Chave</th><th scope="col">Nome</th><th scope="col">Projeto pai</th><th scope="col">Tarefas</th><th scope="col"><span class="sr">Ações</span></th></tr></thead>
@@ -277,14 +277,14 @@ function viewAdmin() {
     </section>
     <div style="margin-top:14px">${fieldsAdminHtml()}</div>
     <div class="grid2" style="margin-top:14px">
-      <section class="card" aria-labelledby="a-people"><h3 id="a-people">Pessoas</h3>
+      <section class="card" aria-labelledby="a-people"><h2 class="card-title" id="a-people">Pessoas</h2>
         <ul class="rows" style="list-style:none;padding:0;margin:0">${userRows}</ul>
         <form class="form-inline" data-form="user" style="margin-top:12px" aria-label="Nova pessoa">
           <label class="field" style="flex:1 1 200px"><span>Nome</span><input name="name" required></label>
           <button class="primary" type="submit">Adicionar pessoa</button>
         </form>
       </section>
-      <section class="card" aria-labelledby="a-data"><h3 id="a-data">Dados</h3>
+      <section class="card" aria-labelledby="a-data"><h2 class="card-title" id="a-data">Dados</h2>
         <p class="muted small">Tudo fica salvo neste navegador. Exporte um backup em JSON para guardar ou levar os dados para outro computador.</p>
         <div class="inline">
           <button type="button" class="ghost" data-act="export">Exportar JSON</button>
@@ -312,7 +312,7 @@ function adminProjId() {
 /* Cadastro de campos personalizados: cada campo vale só para as tarefas do projeto escolhido */
 function fieldsAdminHtml() {
   const pid = adminProjId();
-  if (!pid) return `<section class="card" aria-labelledby="a-fields"><h3 id="a-fields">Campos personalizados</h3><p class="muted">Crie um projeto antes de criar campos.</p></section>`;
+  if (!pid) return `<section class="card" aria-labelledby="a-fields"><h2 class="card-title" id="a-fields">Campos personalizados</h2><p class="muted">Crie um projeto antes de criar campos.</p></section>`;
   const list = fieldsOf(pid);
   const rows = list.map((f) => `<tr>
       <td>${esc(f.name)}${QUERY_KEYS.includes(cfKey(f)) ? ' <span class="small late">nome reservado pela busca: renomeie</span>' : ''}</td>
@@ -324,7 +324,7 @@ function fieldsAdminHtml() {
         <button type="button" class="ghost small danger" data-act="cf-del" data-id="${esc(f.id)}">Excluir<span class="sr"> ${esc(f.name)}</span></button>
       </td></tr>`).join('');
   return `<section class="card" aria-labelledby="a-fields">
-      <div class="row" style="margin-bottom:6px"><h3 id="a-fields" style="margin:0">Campos personalizados</h3><div class="grow"></div>
+      <div class="row" style="margin-bottom:6px"><h2 class="card-title" id="a-fields" style="margin:0">Campos personalizados</h2><div class="grow"></div>
         <label class="field" style="min-width:220px"><span>Projeto</span><select data-admin-proj>${projectOptions(pid)}</select></label></div>
       <p class="muted small">Informações extras de cada tarefa, como segmento ou custo. Cada campo vale só para as tarefas do projeto escolhido. Ele aparece na tarefa, na criação e no CSV, e pode ser usado na busca como <code>nome_do_campo:valor</code> (espaços viram _, e valor com espaço vai entre aspas). Ao criar ou renomear, não use como nome: tipo, status, prio, resp, label, sprint ou is (a busca já usa esses nomes), nem dois-pontos (:) nem aspas ("). Um backup importado com esses nomes aparece marcado na lista.</p>
       ${list.length ? `<div class="table-wrap" style="margin-bottom:12px"><table class="tbl small">

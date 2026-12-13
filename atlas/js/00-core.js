@@ -67,8 +67,14 @@ function inline(s) {
     .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')
     .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1<span class="sr"> (abre em nova aba)</span></a>');
 }
-function md(src) {
-  if (!src || !src.trim()) return '<p class="muted">Sem conteúdo.</p>';
+/* nivelAcima: nível do título que vem antes deste bloco na página (padrão 2 em mdNivel, o título da pré-visualização da Wiki).
+   Os títulos do markdown ficam abaixo dele e nunca pulam mais de um nível em relação ao anterior. */
+function md(src, nivelAcima) {
+  return mdNivel(src, nivelAcima).html;
+}
+/* Igual a md(), e devolve também o último nível usado, para encadear blocos na mesma seção (comentários). */
+function mdNivel(src, nivelAcima = 2) {
+  if (!src || !src.trim()) return { html: '<p class="muted">Sem conteúdo.</p>', ultimo: nivelAcima };
   const blocks = [];
   const text = esc(src).replace(/```([\s\S]*?)```/g, (_, code) => {
     blocks.push(`<pre><code>${code.trim()}</code></pre>`);
@@ -76,12 +82,14 @@ function md(src) {
   });
   let out = '';
   let list = null;
+  let ultimo = nivelAcima;
   const closeList = () => { if (list) { out += `</${list}>`; list = null; } };
   for (const line of text.split('\n')) {
     let m;
     if ((m = line.match(/^(#{1,4})\s+(.*)/))) {
       closeList();
-      const lvl = Math.min(6, m[1].length + 2);
+      const lvl = Math.min(6, ultimo + 1, m[1].length + 2);
+      ultimo = lvl;
       out += `<h${lvl}>${inline(m[2])}</h${lvl}>`;
     } else if ((m = line.match(/^\s*[-*]\s+(.*)/))) {
       if (list !== 'ul') { closeList(); out += '<ul>'; list = 'ul'; }
@@ -100,7 +108,7 @@ function md(src) {
     }
   }
   closeList();
-  return out.replace(/\u0000(\d+)\u0000/g, (_, i) => blocks[+i]);
+  return { html: out.replace(/\u0000(\d+)\u0000/g, (_, i) => blocks[+i]), ultimo };
 }
 
 /* ---------- Tema: claro por padrão; escuro se o sistema preferir, salvo a escolha do usuário ---------- */

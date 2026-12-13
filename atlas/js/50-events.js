@@ -652,7 +652,7 @@ document.addEventListener('input', (e) => {
       pg.updatedAt = nowIso();
       save();
       const prev = $('#wiki-prev');
-      if (prev) prev.innerHTML = md(pg.body);
+      if (prev) prev.innerHTML = md(pg.body, 2);
     }
     return;
   }

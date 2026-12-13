@@ -396,12 +396,12 @@ function sprintCard(s) {
   const doneN = items.filter((i) => i.status === 'Concluído').length; // "concluída" é só o status Concluído; Cancelado não entra
   return `<section class="card sprint ${s.state}" data-drop-sprint="${esc(s.id)}" aria-labelledby="sp-${esc(s.id)}">
     <div class="row">
-      <h3 id="sp-${esc(s.id)}" style="margin:0">${esc(s.name)} <span class="muted small">${esc(proj(s.projectId)?.key)}</span></h3>
+      <h2 class="card-title" id="sp-${esc(s.id)}" style="margin:0">${esc(s.name)} <span class="muted small">${esc(proj(s.projectId)?.key)}</span></h2>
       <span class="pill plain">${SPRINT_STATE[s.state]}</span>
       <div class="grow"></div>
-      ${s.state === 'planned' ? `<button type="button" class="small" data-act="sprint-start" data-id="${esc(s.id)}">Iniciar</button>
-        <button type="button" class="ghost danger small" data-act="sprint-del" data-id="${esc(s.id)}">Excluir</button>` : ''}
-      ${s.state === 'active' ? `<button type="button" class="small" data-act="sprint-close" data-id="${esc(s.id)}">Concluir sprint</button>` : ''}
+      ${s.state === 'planned' ? `<button type="button" class="small" data-act="sprint-start" data-id="${esc(s.id)}">Iniciar<span class="sr"> ${esc(s.name)}</span></button>
+        <button type="button" class="ghost danger small" data-act="sprint-del" data-id="${esc(s.id)}">Excluir<span class="sr"> ${esc(s.name)}</span></button>` : ''}
+      ${s.state === 'active' ? `<button type="button" class="small" data-act="sprint-close" data-id="${esc(s.id)}">Concluir sprint<span class="sr"> ${esc(s.name)}</span></button>` : ''}
     </div>
     <div class="muted small" style="margin:6px 0 10px">${fmtDate(s.start)} → ${fmtDate(s.end)} · ${plural(items.length, 'tarefa', 'tarefas')} · ${fmtN(pts)} ${pts === 1 ? 'ponto' : 'pontos'} · ${plural(doneN, 'concluída', 'concluídas')}</div>
     <div class="stack">${items.map(rowMove).join('') || '<div class="empty-drop">Arraste tarefas para cá</div>'}</div>
@@ -424,7 +424,7 @@ function viewBacklog() {
     <div class="grid2">
       <div>${sprints.map(sprintCard).join('') || emptyState('Nenhuma sprint. Crie a primeira acima.')}</div>
       <section class="card" data-drop-sprint="" aria-labelledby="h-backlog">
-        <div class="row" style="margin-bottom:10px"><h3 id="h-backlog" style="margin:0">Backlog</h3><span class="muted small">${plural(back.length, 'tarefa aberta', 'tarefas abertas')}</span></div>
+        <div class="row" style="margin-bottom:10px"><h2 class="card-title" id="h-backlog" style="margin:0">Backlog</h2><span class="muted small">${plural(back.length, 'tarefa aberta', 'tarefas abertas')}</span></div>
         <div class="stack">${back.map(rowMove).join('') || '<div class="empty-drop">Arraste uma tarefa até aqui para removê-la da sprint</div>'}</div>
       </section>
     </div>`;

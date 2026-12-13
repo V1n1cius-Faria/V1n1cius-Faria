@@ -203,6 +203,9 @@ function issueModalHtml(i) {
   const rels = relationsOf(i);
   const times = (idx().time.get(i.id) || []).slice().sort((a, b) => b.date.localeCompare(a.date));
   const comments = idx().comments.get(i.id) || [];
+  // A seção "Comentários" é h4: os títulos de cada comentário seguem a partir do último título do comentário anterior
+  let nivelCom = 4;
+  const htmlCom = comments.map((c) => { const bl = mdNivel(c.text, nivelCom); nivelCom = bl.ultimo; return bl.html; });
   const acts = (idx().activity.get(i.id) || []).slice(0, 25);
   const sprints = db.sprints.filter((s) => s.projectId === i.projectId && (s.state !== 'closed' || s.id === i.sprintId));
   const versions = db.versions.filter((v) => v.projectId === i.projectId);
@@ -237,7 +240,7 @@ function issueModalHtml(i) {
 
         <h4>Descrição</h4>
         ${label('Texto (Markdown)', `<textarea data-field="description" data-id="${esc(i.id)}" rows="4" placeholder="Descreva a tarefa">${esc(i.description)}</textarea>`)}
-        <div class="md">${md(i.description)}</div>
+        <div class="md">${md(i.description, 4)}</div>
 
         <h4>Subtarefas (${kidsDone}/${kids.length})</h4>
         <div class="rows">${kids.map((k) => `<div class="row-i">${refLink(k)} ${statusPill(k.status)}</div>`).join('') || '<p class="muted small">Nenhuma subtarefa.</p>'}</div>
@@ -267,10 +270,10 @@ function issueModalHtml(i) {
         </div>
 
         <h4>Comentários (${comments.length})</h4>
-        ${comments.map((c) => `<div class="comment">
+        ${comments.map((c, k) => `<div class="comment">
             <div class="muted small">${avatar(c.userId)} ${esc(userName(c.userId))} · ${timeAgo(c.at)}
               <button type="button" class="ghost small danger" data-act="rm-comment" data-id="${esc(i.id)}" data-cid="${esc(c.id)}" aria-label="Excluir comentário de ${esc(userName(c.userId))}">Excluir</button></div>
-            <div class="md">${md(c.text)}</div></div>`).join('')}
+            <div class="md">${htmlCom[k]}</div></div>`).join('')}
         ${label('Novo comentário (Markdown)', `<textarea id="c-text" rows="3" style="margin-top:8px">${esc(d['c-text'] || '')}</textarea>`)}
         <div style="margin-top:6px"><button type="button" class="primary" data-act="add-comment" data-id="${esc(i.id)}">Comentar</button></div>
 
