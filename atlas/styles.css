@@ -104,6 +104,8 @@ select {
   background-image: var(--chev); background-repeat: no-repeat; background-position: right 12px center; background-size: 12px 8px;
 }
 select.mini { padding: 2px 26px 2px 8px; height: 35px; }
+/* Campo inválido: borda vermelha até ser corrigido. Vem antes de :focus, para o foco continuar azul enquanto o campo está selecionado */
+input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--danger); }
 input:focus, select:focus, textarea:focus { border-color: var(--focus); }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 textarea { width: 100%; resize: vertical; line-height: 1.5; }
@@ -592,6 +594,8 @@ span.cal-ev { background: transparent; border: 1px dashed var(--accent); }
 .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .field > span, .field > .lbl { font-size: 12px; font-weight: 500; color: var(--text-muted); }
 .field input, .field select, .field textarea { width: 100%; min-width: 0; }
+/* Mensagem de campo inválido: irmã do rótulo, abaixo dele; em grade ocupa a linha toda */
+.erro-campo { grid-column: 1 / -1; margin: 4px 0 6px; font-size: 12px; font-weight: 500; color: var(--danger); }
 .field-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; }
 .form-grid .full { grid-column: 1 / -1; }

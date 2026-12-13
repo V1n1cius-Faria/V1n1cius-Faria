@@ -40,6 +40,58 @@ function focusDialogFallback() {
   return false;
 }
 
+/* Campo inválido: o controle ganha aria-invalid="true" e aria-describedby apontando para a mensagem. A mensagem fica
+   logo depois de `ancora` (em geral o rótulo), mas fora dele, para não entrar no nome do campo. */
+function marcarErro(controle, idErro, msg, ancora) {
+  let aviso = document.getElementById(idErro);
+  if (!aviso) {
+    aviso = document.createElement('p');
+    aviso.id = idErro;
+    aviso.className = 'erro-campo';
+    (ancora || controle).after(aviso);
+  }
+  aviso.textContent = msg;
+  controle.setAttribute('aria-invalid', 'true');
+  const ids = (controle.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+  if (!ids.includes(idErro)) controle.setAttribute('aria-describedby', [...ids, idErro].join(' '));
+}
+/* Tira a marcação do campo. A mensagem só sai quando nenhum campo a usa mais (datas compartilham uma mensagem). */
+function desmarcarErro(controle, idErro) {
+  controle.removeAttribute('aria-invalid');
+  const ids = (controle.getAttribute('aria-describedby') || '').split(/\s+/).filter((x) => x && x !== idErro);
+  if (ids.length) controle.setAttribute('aria-describedby', ids.join(' '));
+  else controle.removeAttribute('aria-describedby');
+  if (!document.querySelector(`[aria-describedby~="${idErro}"]`)) {
+    const aviso = document.getElementById(idErro);
+    if (aviso) aviso.remove();
+  }
+}
+/* Erros de campo do diálogo aberto ficam em ui.modal.erros (nome do controle -> { idErro, msg, ancora, valor }). render()
+   refaz o formulário, então reaplicarErros() devolve a marcação depois de cada redesenho. Saem na correção, no salvamento
+   ou ao fechar o diálogo, porque o estado vai junto com ui.modal. */
+function guardarErro(nome, erro) {
+  if (ui.modal) ui.modal.erros = { ...(ui.modal.erros || {}), [nome]: erro };
+}
+function soltarErro(nome) {
+  if (!ui.modal || !ui.modal.erros || !(nome in ui.modal.erros)) return;
+  const erros = { ...ui.modal.erros };
+  delete erros[nome];
+  ui.modal.erros = erros;
+}
+function reaplicarErros() {
+  const m = ui.modal;
+  const box = $('#modal-box');
+  if (!m || !m.erros || !box) return;
+  const achar = (nome) => box.querySelector(`[name="${nome}"], [data-field="${nome}"]`);
+  for (const [nome, e] of Object.entries(m.erros)) {
+    const controle = achar(nome);
+    const ancora = achar(e.ancora);
+    if (!controle || !ancora) continue;
+    if (e.valor !== undefined) controle.value = e.valor; // título da edição volta com o texto pendente, não com o gravado
+    marcarErro(controle, e.idErro, e.msg, ancora.closest('label'));
+  }
+}
+
 /* Estado de diálogo e rascunhos */
 let lastKey = ''; // controle que tinha o foco antes de abrir o diálogo
 const DRAFT_IDS = ['c-text', 't-h', 't-d', 't-c', 'rel-key', 'rel-type'];
@@ -375,6 +427,7 @@ function renderModal() {
     box.className = 'modal confirm';
     box.innerHTML = textAskHtml(m);
   }
+  reaplicarErros(); // erros de campo guardados no diálogo voltam depois do redesenho
   if (m.type !== 'confirm') box.setAttribute('role', 'dialog');
   wrap.classList.add('open');
 }

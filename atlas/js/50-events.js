@@ -46,12 +46,28 @@ const TITULO_MAX = 300;
 const TEMPO_COMENTARIO_MAX = 500;
 const MSG_TITULO_LIMITE = `O título pode ter no máximo ${TITULO_MAX} caracteres. Encurte o texto para salvar: nada foi gravado.`;
 const MSG_TEMPO_COMENTARIO_LIMITE = `O comentário do lançamento de tempo pode ter no máximo ${TEMPO_COMENTARIO_MAX} caracteres. Encurte o texto para salvar: nada foi gravado.`;
-/* Cria a tarefa a partir do formulário (modal ou atalho C) */
-function createIssueFromForm(d) {
+const MSG_TITULO_VAZIO = 'Informe um título para a tarefa.';
+const MSG_DATAS = 'A data de início não pode ser depois do prazo.';
+/* Cria a tarefa a partir do formulário (modal ou atalho C). Erro de título ou de datas marca o campo (aria-invalid,
+   mensagem ligada por aria-describedby), leva o foco a ele e mostra o aviso; a tarefa não é criada. */
+function createIssueFromForm(d, f) {
   const title = (d.title || '').trim();
-  if (!title) { warn('Informe um título para a tarefa.'); $('#new-title')?.focus(); return; }
+  if (!title) {
+    guardarErro('title', { idErro: 'erro-titulo', msg: MSG_TITULO_VAZIO, ancora: 'title' });
+    reaplicarErros();
+    warn(MSG_TITULO_VAZIO);
+    f.elements.title.focus();
+    return;
+  }
   if (title.length > TITULO_MAX) { warn(MSG_TITULO_LIMITE); return; }
-  if (d.start && d.due && d.start > d.due) { warn('A data de início não pode ser depois do prazo.'); return; }
+  if (d.start && d.due && d.start > d.due) {
+    guardarErro('start', { idErro: 'erro-datas', msg: MSG_DATAS, ancora: 'due' }); // a mensagem fica depois do par Início/Prazo
+    guardarErro('due', { idErro: 'erro-datas', msg: MSG_DATAS, ancora: 'due' });
+    reaplicarErros();
+    warn(MSG_DATAS);
+    f.elements.start.focus();
+    return;
+  }
   for (const k of ['estimate', 'points']) { const v = String(d[k] ?? '').trim(); if (v && !NUMERO_DIGITADO.test(v)) { warn(MSG_NUMERO); return; } } // antes, o navegador recusava "-3"; agora o aviso é o mesmo nas duas telas
   const p = proj(d.projectId);
   if (!p) { warn('Selecione um projeto.'); return; }
@@ -426,7 +442,7 @@ document.addEventListener('submit', (e) => {
   e.preventDefault();
   const d = readForm(f);
   switch (kind) {
-    case 'issue': return createIssueFromForm(d);
+    case 'issue': return createIssueFromForm(d, f);
     case 'sprint': {
       const name = (d.name || '').trim();
       if (!name) { warn('Dê um nome para a sprint.'); return; }
@@ -488,6 +504,29 @@ document.addEventListener('submit', (e) => {
   }
 });
 
+/* Título apagado na edição: a alteração não é gravada e o título anterior continua salvo. O campo fica com o texto pendente
+   e o aviso ligado a ele, até ser preenchido (a mensagem sai na digitação, ver revalidarCampo). O erro fica em ui.modal,
+   então sobrevive aos redesenhos do modal (por exemplo, ao gravar a descrição). */
+function recusarTituloVazio(valor) {
+  guardarErro('title', { idErro: 'erro-titulo', msg: 'O título não pode ficar vazio. Digite um título para salvar.', ancora: 'title', valor });
+  reaplicarErros();
+  warn('O título não pode ficar vazio. A alteração não foi salva.');
+}
+/* Campo marcado como inválido: a marcação sai assim que o valor digitado passa na regra. Título: tem texto.
+   Datas da nova tarefa: o início não é depois do prazo. Na edição, enquanto o título segue vazio, o texto pendente acompanha a digitação. */
+function revalidarCampo(el) {
+  const nome = el.name || el.dataset.field;
+  if (nome === 'title') {
+    if (el.value.trim()) { desmarcarErro(el, 'erro-titulo'); soltarErro('title'); }
+    else if (ui.modal && ui.modal.erros && ui.modal.erros.title) guardarErro('title', { ...ui.modal.erros.title, valor: el.value });
+    return;
+  }
+  if ((nome === 'start' || nome === 'due') && el.form && el.form.dataset.form === 'issue') {
+    const { start, due } = el.form.elements;
+    if (!(start.value && due.value && start.value > due.value)) { desmarcarErro(start, 'erro-datas'); desmarcarErro(due, 'erro-datas'); soltarErro('start'); soltarErro('due'); }
+  }
+}
+
 /* Mudança de campo (filtros, edição de tarefa, administração). Também chamada ao sair de um campo de data. */
 function onChange(e) {
   const el = e.target;
@@ -536,12 +575,14 @@ function onChange(e) {
     const apply = () => {
       const i = issue(iid); // busca de novo: outra aba pode ter salvado enquanto o campo esperava o clique
       if (!i) return;
+      if (field === 'title' && !String(val).trim()) return; // título apagado não é gravado: a recusa sai ao sair do campo (ver focusout)
       if (field === 'projectId') { if (val !== i.projectId) { const pn = proj(val)?.name; const filhas = childrenOf(i.id).filter((k) => k.projectId !== val).length; ask({ title: 'Mover tarefa?', message: `${i.key} passará para o projeto ${pn}, com nova chave, e perderá sprint, versão, tarefa pai e os campos que o novo projeto não tem.${filhas ? ` ${plural(filhas, 'subtarefa perderá', 'subtarefas perderão')} esta tarefa como pai.` : ''}`, ok: 'Mover' }).then((ok) => { const cur = issue(iid); if (ok && cur) commit(() => moveToProject(cur, val), 'tarefa movida de projeto', true); else render(); }); } return; }
       if (field === 'done') { commit(() => applyField(i, 'done', val), 'progresso alterado'); return; }
       const labels = { title: 'título alterado', description: 'descrição alterada', status: 'status alterado', priority: 'prioridade alterada', type: 'tipo alterado', assigneeId: 'responsável alterado', sprintId: 'sprint alterada', versionId: 'versão alterada', parentId: 'tarefa pai alterada', labels: 'rótulos alterados', start: 'início alterado', due: 'prazo alterado', estimate: 'estimativa alterada', points: 'pontos alterados' };
       if ((field === 'start' || field === 'due') && val === (i[field] || '')) return; // data igual à gravada: nada a salvar
       if ((field === 'estimate' || field === 'points') && String(val).trim() !== '' && !NUMERO_DIGITADO.test(String(val).trim())) { warn(MSG_NUMERO); return render(); } // volta ao valor gravado
       if (field === 'title' && val.trim().length > TITULO_MAX) { warn(MSG_TITULO_LIMITE); return; } // o texto fica no campo para encurtar
+      if (field === 'title') soltarErro('title'); // título gravado: o erro de título vazio não vale mais
       commit(() => applyField(i, field, val), labels[field] || 'alteração');
     };
     later(apply);
@@ -593,8 +634,16 @@ document.addEventListener('change', (e) => {
   onChange(e);
 });
 
+/* Título apagado na edição é recusado ao sair do campo, pelo focusout e não só pelo change: se o texto apagado for digitado
+   de novo e apagado, o valor volta ao do foco, e o navegador não dispara change. Na criação, o envio já valida. */
+document.addEventListener('focusout', (e) => {
+  const el = e.target;
+  if (el && el.dataset && el.dataset.field === 'title' && ui.modal && ui.modal.type === 'issue' && !el.value.trim()) recusarTituloVazio(el.value);
+});
+
 document.addEventListener('input', (e) => {
   const el = e.target;
+  if (el.getAttribute('aria-invalid') === 'true') revalidarCampo(el);
   if (el.dataset.wbody !== undefined) {
     const pg = db.wiki.find((w) => w.id === el.dataset.wbody);
     if (pg) {
