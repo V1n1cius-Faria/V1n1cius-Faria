@@ -97,9 +97,9 @@ button, select, input, textarea {
 }
 input::placeholder, textarea::placeholder { color: var(--text-muted); opacity: 1; }
 select:not(.mini), input[type=date] { height: 35px; }
-/* Seletores sem a seta padrão do navegador: a seta é a mesma em todos os sistemas */
+/* Seletores sem a seta padrão do navegador: a seta é a mesma em todos os sistemas. Nunca passam da largura do contêiner: o nome de uma sprint longa não pode alargar a área principal */
 select {
-  -webkit-appearance: none; appearance: none; cursor: pointer; padding-right: 34px;
+  -webkit-appearance: none; appearance: none; cursor: pointer; padding-right: 34px; max-width: 100%; text-overflow: ellipsis;
   background-image: var(--chev); background-repeat: no-repeat; background-position: right 12px center; background-size: 12px 8px;
 }
 select.mini { padding: 2px 26px 2px 8px; height: 35px; }
@@ -235,6 +235,8 @@ h4 { margin: 20px 0 8px; font-size: 12px; text-transform: uppercase; letter-spac
   background: var(--surface); border: 1px solid var(--border); color: var(--text); text-align: left; font-weight: 400;
   display: flex; flex-direction: column; gap: 6px; padding: 16px 18px; border-radius: var(--radius);
   transition: border-color .15s;
+  /* Nome de projeto (até 80 caracteres) sem espaço quebra dentro do cartão, sem rolagem horizontal */
+  overflow-wrap: anywhere;
 }
 .proj-card:hover { background: var(--surface); border-color: var(--accent); }
 .proj-card .key {
@@ -432,7 +434,8 @@ section[aria-labelledby="h-soon"] .row-i .link-btn, section[aria-labelledby="h-m
 /* Cartão atrasado: só a faixa vermelha fina à esquerda, sem fundo tingido */
 .card-i:has(.late) { box-shadow: inset 3px 0 0 var(--danger); }
 .ci-top { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
-.ci-title { margin: 8px 0 6px; font-weight: 500; line-height: 1.4; }
+/* Título sem espaço (uma palavra longa) quebra dentro do cartão, em vez de passar da borda */
+.ci-title { margin: 8px 0 6px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
 .ci-title .link-btn { font-weight: 500; color: var(--text); text-decoration: none; }
 .ci-title .link-btn:hover { text-decoration: underline; }
 .ci-meta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--text-muted); }
@@ -453,6 +456,8 @@ section[aria-labelledby="h-soon"] .row-i .link-btn, section[aria-labelledby="h-m
 .sprint.active { border-color: var(--accent); }
 .sprint.closed { background: var(--surface-2); }
 .sprint.closed .stack { opacity: .85; }
+/* Nome de sprint sem espaço quebra dentro do título do cartão, sem alargar o cartão nem a área principal */
+.sprint h3 { overflow-wrap: anywhere; }
 
 /* Gantt: a cor mostra o status (legenda acima do quadro); tracejado = Cancelado; trecho cheio = progresso; ▲ = atrasada */
 .gantt {
@@ -514,6 +519,8 @@ span.cal-ev { background: transparent; border: 1px dashed var(--accent); }
 .wiki-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 16px; }
 .wiki-nav { display: flex; flex-direction: column; gap: 2px; align-self: start; padding: 12px; }
 .wiki-nav .nav-item { display: flex; justify-content: space-between; }
+/* Título de página sem espaço quebra dentro da coluna do menu, sem passar dela nem cobrir o editor. White-space normal porque no celular o .nav-item é nowrap */
+.wiki-nav .nav-item > span:first-child { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
 .split textarea { min-height: 420px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
 .wiki-edit .row { margin-bottom: 12px; align-items: flex-end; }
@@ -523,7 +530,8 @@ span.cal-ev { background: transparent; border: 1px dashed var(--accent); }
 
 /* Relatórios */
 .bar-row { display: flex; align-items: center; gap: 12px; margin: 9px 0; }
-.bar-row .bl { width: 150px; font-size: 13px; }
+/* Rótulo sem espaço (nome de sprint longo) quebra dentro da coluna de 150 px, em vez de alargar a área principal */
+.bar-row .bl { width: 150px; font-size: 13px; overflow-wrap: anywhere; }
 .bar-row .bv { width: 48px; text-align: right; color: var(--text-muted); font-weight: 600; font-variant-numeric: tabular-nums; }
 /* Limite de 640 px: o gráfico tem viewBox de 640, então em telas largas os rótulos cresciam até 16 px. Assim ficam em 12 px */
 .chart { width: 100%; max-width: 640px; height: auto; background: var(--surface-2); border-radius: var(--radius); overflow: visible; }
@@ -690,9 +698,8 @@ span.cal-ev { background: transparent; border: 1px dashed var(--accent); }
   .grow-row .g-label { flex-wrap: wrap; row-gap: 2px; white-space: normal; padding: 6px 10px; }
   .grow-row .g-label .key { flex-basis: 100%; }
   .grow-row .g-label .link-btn { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.3; }
-  /* Painel: os cartões de projeto viram uma faixa com rolagem, para as seções de tarefas subirem para a primeira tela */
-  .proj-grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 72%; overflow-x: auto; scroll-snap-type: x proximity; position: relative; padding: 6px 16px; margin: -6px -16px; scroll-padding: 16px; }
-  .proj-card { scroll-snap-align: start; }
+  /* Painel: no celular os cartões de projeto empilham numa coluna só, sem faixa com rolagem horizontal (WCAG 1.4.10) */
+  .proj-grid { grid-template-columns: minmax(0, 1fr); }
   /* Relatórios, carga por pessoa: cabeçalhos em duas linhas e células mais estreitas, para a tabela caber no cartão de 390 px */
   .tbl.small.pessoas th { white-space: normal; line-height: 1.3; }
   .tbl.small.pessoas td, .tbl.small.pessoas th { padding-left: 4px; padding-right: 4px; }

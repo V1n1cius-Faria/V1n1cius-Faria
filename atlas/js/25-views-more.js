@@ -142,7 +142,7 @@ function viewReports() {
   const groupName = { pessoa: 'Pessoa', projeto: 'Projeto', tarefa: 'Tarefa', dia: 'Dia' }[ui.timeGroup] || 'Pessoa';
   const timeTable = sorted.length ? `<table class="tbl small"><caption class="sr">Horas registradas por ${groupName.toLowerCase()}</caption>
       <thead><tr><th scope="col">${groupName}</th><th scope="col">Horas</th><th scope="col">Lançamentos</th></tr></thead>
-      <tbody>${sorted.map(([k, g]) => `<tr><td>${esc(k)}</td><td>${fmtH(g.h)}</td><td>${g.n}</td></tr>`).join('')}</tbody>
+      <tbody>${sorted.map(([k, g]) => `<tr><td class="wrap-cell">${esc(k)}</td><td>${fmtH(g.h)}</td><td>${g.n}</td></tr>`).join('')}</tbody>
       <tfoot><tr><th scope="row">Total</th><th scope="row">${fmtH(total)}</th><th scope="row">${rows.length}</th></tr></tfoot></table>`
     : '<p class="muted">Nenhum lançamento nesse período.</p>';
 
