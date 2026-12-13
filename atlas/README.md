@@ -32,7 +32,7 @@ Não precisa de instalação, servidor nem banco de dados. Basta abrir `index.ht
 | Exportação em CSV (tarefas e tempo) e JSON | Redmine (CSV) | Lista, Relatórios e Administração |
 | Backup e restauração em JSON, com validação | — | Administração |
 | Busca rápida (Ctrl+K) e atalhos | Jira | Em qualquer tela |
-| Desfazer (Ctrl+Z, até 25 passos) | — | Em qualquer tela |
+| Desfazer e refazer (Ctrl+Z e Ctrl+Shift+Z, até 25 passos) | — | Em qualquer tela |
 | Tema claro e escuro (segue o sistema; o botão do cabeçalho troca) | — | Cabeçalho |
 
 ## Atalhos
@@ -40,7 +40,10 @@ Não precisa de instalação, servidor nem banco de dados. Basta abrir `index.ht
 - `Ctrl+K` (ou `⌘K`): buscar tarefa por chave ou título
 - `C`: criar nova tarefa (fora de campos de digitação, como texto, número, data ou lista)
 - `/`: buscar na Lista; nas outras telas, abre a busca rápida
+- `C` e `/` podem ser desligados em **Administração → Atalhos de teclado**. A escolha fica salva neste navegador.
 - `Ctrl+Z` (ou `⌘Z`): desfazer a última alteração, até 25 passos (fora de campos de digitação e sem janela aberta). O histórico é desta aba e some ao recarregar a página.
+- `Ctrl+Shift+Z` ou `Ctrl+Y` (no Mac, `⌘⇧Z` ou `⌘Y`): refazer o que foi desfeito, até 25 passos. Uma alteração nova apaga o que estava para refazer.
+- O aviso "Desfazer" fica na tela até você dispensá-lo (×) ou fazer outra alteração. Ele mostra o atalho do desfazer.
 - `Esc`: fechar a janela aberta. Nas janelas de tarefa e de nova tarefa, se houver texto não enviado, pede confirmação antes de descartar.
 
 ## Busca na Lista

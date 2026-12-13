@@ -20,6 +20,8 @@
     <button class="primary" type="button" data-act="new">+ Nova tarefa <kbd>C</kbd></button>
   </header>
 
+  <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
   <div class="layout" id="layout">
     <nav class="side" id="side" aria-label="Visões"></nav>
     <main class="main" id="main" tabindex="-1"></main>
@@ -28,8 +30,6 @@
   <div class="modal-wrap" id="modal">
     <div class="modal" id="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-title"></div>
   </div>
-
-  <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 
   <script src="js/00-core.js"></script>
   <script src="js/10-data.js"></script>

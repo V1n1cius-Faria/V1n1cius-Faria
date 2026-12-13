@@ -4,6 +4,7 @@
 let db = null;
 let IX = null; // índices derivados; são descartados a cada alteração
 const undoStack = [];
+const redoStack = []; // passos desfeitos que podem voltar com o refazer
 let pendingRaw = null; // dados ilegíveis sem cópia: enquanto existirem, nada é gravado por cima deles
 const ui = {
   project: 'all', view: 'painel', q: '', fStatus: '', fPrio: '', fType: '', fAssignee: '', fSprint: '',
@@ -327,26 +328,59 @@ function avisarFalhaAoSalvar(msg) {
 }
 function save() { IX = null; return persist(db); }
 
-/* Desfazer: guarda uma cópia antes de cada alteração de dados (até 25). */
+/* Desfazer e refazer: guardam uma cópia antes de cada alteração de dados (até 25 passos de cada lado).
+   Uma alteração nova apaga o que estava para refazer. */
+const PASSOS_DESFAZER = 25;
+function empilhar(pilha, passo) {
+  pilha.push(passo);
+  if (pilha.length > PASSOS_DESFAZER) pilha.shift();
+}
 function snapshot(label) {
-  undoStack.push({ label, json: JSON.stringify(db) });
-  if (undoStack.length > 25) undoStack.shift();
+  empilhar(undoStack, { label, json: JSON.stringify(db) });
+  redoStack.length = 0;
+  removerAvisosDesfazer(); // o aviso descreve a última alteração: uma nova, mesmo sem Desfazer, o deixaria falso
+}
+/* Outra aba gravou: os passos desta aba não valem mais, porque levariam a um estado de antes da gravação dela */
+function esquecerDesfazer() {
+  undoStack.length = 0;
+  redoStack.length = 0;
+  removerAvisosDesfazer();
 }
 function undo() {
   const s = undoStack.pop();
   if (!s) return notify('Nada para desfazer.');
+  empilhar(redoStack, { label: s.label, json: JSON.stringify(db) });
   db = JSON.parse(s.json);
+  removerAvisosDesfazer();
   save();
   render();
   notify(`Desfeito: ${s.label}.`);
 }
-/* Aplica uma alteração e grava. `label` vai para o desfazer; `undoable` mostra o aviso com o botão Desfazer. */
-function commit(fn, label = 'alteração', undoable = false) {
+function redo() {
+  const s = redoStack.pop();
+  if (!s) return notify('Nada para refazer.');
+  empilhar(undoStack, { label: s.label, json: JSON.stringify(db) });
+  db = JSON.parse(s.json);
+  removerAvisosDesfazer();
+  save();
+  render();
+  notify(`Refeito: ${s.label}.`);
+}
+/* Aplica uma alteração e grava. `label` vai para o desfazer; `undoable` mostra o aviso com o botão Desfazer.
+   `remocao`: a alteração tirou algo da tela. Se isso fez o foco se perder, ele vai para o Desfazer, e não para o começo da lista. */
+function commit(fn, label = 'alteração', undoable = false, remocao = false) {
   IX = null;
   if (fn) { snapshot(label); fn(); }
   const salvou = save();
   render();
-  if (undoable && salvou) notify(`${label.charAt(0).toUpperCase() + label.slice(1)}.`, { label: 'Desfazer', run: undo });
+  if (undoable && salvou) {
+    toast(`${label.charAt(0).toUpperCase() + label.slice(1)}.`, { action: { label: 'Desfazer', run: undo }, desfazer: true });
+    const ativo = document.activeElement;
+    if (remocao && (!ativo || ativo === document.body || ativo === $('#main'))) {
+      const botao = $('#toasts [data-desfazer] button');
+      if (botao) botao.focus();
+    }
+  }
 }
 function logAct(i, text) {
   db.activity.unshift({ id: uid(), issueId: i.id, projectId: i.projectId, userId: db.meId, text, at: nowIso() });

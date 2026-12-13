@@ -281,7 +281,11 @@ function viewAdmin() {
         </div>
         <p class="muted small">Isso apaga projetos, pessoas, tarefas, sprints, versões e wiki atuais. Exporte um backup antes, se precisar.</p>
       </section>
-    </div>`;
+    </div>
+    <section class="card" aria-label="Atalhos de teclado" style="margin-top:14px">
+      <label><input type="checkbox" data-pref="atalhos" ${atalhosUmaTecla ? 'checked' : ''}> <strong>Atalhos de uma tecla</strong> (<kbd>C</kbd> nova tarefa e <kbd>/</kbd> buscar)</label>
+      <p class="muted small">Eles valem quando o foco não está em campo de texto. Desligue se atrapalharem. Os atalhos com Ctrl (ou ⌘), como Ctrl+K e Ctrl+Z, continuam funcionando.</p>
+    </section>`;
 }
 
 /* Projeto do cadastro de campos: o escolhido no cadastro, o projeto em foco, ou o primeiro */

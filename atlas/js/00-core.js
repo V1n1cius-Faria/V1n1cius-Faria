@@ -5,6 +5,7 @@
 const KEY = 'atlas.v1';
 const KEY_BACKUP = 'atlas.v1.backup';
 const KEY_THEME = 'atlas.theme';
+const KEY_ATALHOS = 'atlas.atalhos'; // 'off' quando a pessoa desligou os atalhos de uma tecla (C e /)
 const STATUSES = ['Novo', 'Em andamento', 'Em revisão', 'Concluído', 'Cancelado'];
 const CLOSED = ['Concluído', 'Cancelado'];
 const TYPES = ['Épico', 'História', 'Tarefa', 'Bug', 'Funcionalidade', 'Suporte'];
@@ -126,19 +127,40 @@ function initTheme() {
   applyTheme(saved);
 }
 
+/* ---------- Atalhos de uma tecla (C e /): ligados por padrão; a pessoa desliga em Administração ---------- */
+function lerAtalhosUmaTecla() {
+  try { return localStorage.getItem(KEY_ATALHOS) !== 'off'; } catch (_) { return true; }
+}
+let atalhosUmaTecla = lerAtalhosUmaTecla();
+function definirAtalhosUmaTecla(ligados) {
+  atalhosUmaTecla = !!ligados;
+  try { if (ligados) localStorage.removeItem(KEY_ATALHOS); else localStorage.setItem(KEY_ATALHOS, 'off'); } catch (_) { /* sem armazenamento: vale só nesta aba */ }
+}
+
 /* ---------- Avisos não bloqueantes (substituem alert) ---------- */
+const ATALHO_DESFAZER = /Mac|iPhone|iPad|iPod/.test(navigator.platform || '') ? '⌘Z' : 'Ctrl+Z'; // o atalho aparece no aviso de Desfazer
+/* Aviso de Desfazer: fica até ser dispensado (×) ou até a próxima alteração, para o teclado ter tempo de chegar ao botão.
+   Só há um por vez, porque o botão desfaz a última alteração, não a que o aviso descreve. */
 function toast(msg, opts = {}) {
   const box = $('#toasts');
   if (!box) return;
-  while (box.children.length >= 4) box.firstElementChild.remove();
+  const desfazer = !!opts.desfazer;
+  if (desfazer) removerAvisosDesfazer();
+  while (box.children.length >= 4) { // no limite de quatro, sai o aviso mais antigo que não seja de Desfazer
+    const antigo = Array.from(box.children).find((x) => !x.dataset.desfazer) || box.firstElementChild;
+    antigo.remove();
+  }
   const el = document.createElement('div');
   el.className = 'toast' + (opts.error ? ' error' : '');
-  el.innerHTML = `<span class="grow">${esc(msg)}</span>${opts.action ? `<button type="button" class="small">${esc(opts.action.label)}</button>` : ''}`;
+  if (desfazer) el.dataset.desfazer = '';
+  el.innerHTML = `<span class="grow">${esc(msg)}</span>${opts.action ? `<button type="button" class="small">${esc(opts.action.label)}</button>` : ''}${desfazer ? `<kbd>${ATALHO_DESFAZER}</kbd><button type="button" class="small" aria-label="Dispensar aviso">×</button>` : ''}`;
   if (opts.action) {
     el.querySelector('button').addEventListener('click', () => { el.remove(); opts.action.run(); });
   }
+  if (desfazer) el.querySelector('button[aria-label]').addEventListener('click', () => el.remove());
   box.appendChild(el);
-  setTimeout(() => el.remove(), opts.error ? 9000 : 5000);
+  if (!desfazer) setTimeout(() => el.remove(), opts.error ? 9000 : 5000);
 }
+function removerAvisosDesfazer() { $$('#toasts .toast[data-desfazer]').forEach((el) => el.remove()); }
 const notify = (msg, action) => toast(msg, action ? { action } : {});
 const warn = (msg) => toast(msg, { error: true });

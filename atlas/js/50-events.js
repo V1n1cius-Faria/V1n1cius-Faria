@@ -88,7 +88,7 @@ async function deleteIssues(ids, label) {
   const ok = await ask({ title: ids.length === 1 ? 'Excluir tarefa?' : 'Excluir ' + ids.length + ' tarefas?', message: `A exclusão remove ${label}, junto com o tempo, os comentários e o histórico. É possível desfazer logo em seguida.`, ok: 'Excluir', danger: true });
   if (!ok) return;
   ui.modal = null;
-  commit(() => removeIssues(ids), ids.length === 1 ? 'tarefa excluída' : `${ids.length} tarefas excluídas`, true);
+  commit(() => removeIssues(ids), ids.length === 1 ? 'tarefa excluída' : `${ids.length} tarefas excluídas`, true, true);
 }
 
 /* Cabeçalho do modal em foco: ações de tarefa */
@@ -170,7 +170,7 @@ document.addEventListener('click', (e) => {
       const q = db.queries.find((x) => x.id === id);
       if (!q) return;
       ask({ title: 'Excluir filtro?', message: `O filtro "${q.name}" será removido.`, ok: 'Excluir', danger: true })
-        .then((ok) => { if (ok) commit(() => { db.queries = db.queries.filter((x) => x.id !== id); }, 'filtro excluído', true); });
+        .then((ok) => { if (ok) commit(() => { db.queries = db.queries.filter((x) => x.id !== id); }, 'filtro excluído', true, true); });
       return;
     }
     case 'more': ui.page += 1; return render();
@@ -210,7 +210,7 @@ document.addEventListener('click', (e) => {
     }
     case 'rm-rel': {
       const i = issue(id);
-      return commit(() => { i.relations.splice(+el.dataset.idx, 1); }, 'relação removida', true);
+      return commit(() => { i.relations.splice(+el.dataset.idx, 1); }, 'relação removida', true, true);
     }
     case 'add-time': {
       const i = issue(id);
@@ -227,7 +227,7 @@ document.addEventListener('click', (e) => {
     }
     case 'rm-time':
       ui.focusFallback = 't-h'; // o lançamento some: o foco vai para o campo de horas, não para o início do diálogo
-      return commit(() => { db.time = db.time.filter((t) => t.id !== el.dataset.tid); }, 'lançamento de tempo removido', true);
+      return commit(() => { db.time = db.time.filter((t) => t.id !== el.dataset.tid); }, 'lançamento de tempo removido', true, true);
     case 'add-comment': {
       const i = issue(id);
       const text = $('#c-text').value.trim();
@@ -240,7 +240,7 @@ document.addEventListener('click', (e) => {
     }
     case 'rm-comment':
       ui.focusFallback = 'c-text'; // o comentário some: o foco vai para o campo de novo comentário
-      return commit(() => { db.comments = db.comments.filter((c) => c.id !== el.dataset.cid); }, 'comentário excluído', true);
+      return commit(() => { db.comments = db.comments.filter((c) => c.id !== el.dataset.cid); }, 'comentário excluído', true, true);
 
     case 'sprint-start': {
       const s = sprint(id);
@@ -252,7 +252,7 @@ document.addEventListener('click', (e) => {
       const s = sprint(id);
       if (db.issues.some((i) => i.sprintId === id)) { warn('Mova as tarefas desta sprint antes de excluí-la.'); return; }
       ask({ title: 'Excluir sprint?', message: `A sprint "${s.name}" será excluída.`, ok: 'Excluir', danger: true })
-        .then((ok) => { if (ok) commit(() => { db.sprints = db.sprints.filter((x) => x.id !== s.id); }, 'sprint excluída', true); });
+        .then((ok) => { if (ok) commit(() => { db.sprints = db.sprints.filter((x) => x.id !== s.id); }, 'sprint excluída', true, true); });
       return;
     }
     case 'version-del':
@@ -262,7 +262,7 @@ document.addEventListener('click', (e) => {
           commit(() => {
             db.issues.forEach((i) => { if (i.versionId === id) i.versionId = null; });
             db.versions = db.versions.filter((v) => v.id !== id);
-          }, 'versão excluída', true);
+          }, 'versão excluída', true, true);
         });
       return;
     case 'version-edit': return openModal({ type: 'version', id });
@@ -276,7 +276,7 @@ document.addEventListener('click', (e) => {
     }
     case 'wiki-del':
       ask({ title: 'Excluir página?', message: 'A página da wiki será removida.', ok: 'Excluir', danger: true })
-        .then((ok) => { if (ok) commit(() => { db.wiki = db.wiki.filter((w) => w.id !== id); ui.wikiId = null; }, 'página excluída', true); });
+        .then((ok) => { if (ok) commit(() => { db.wiki = db.wiki.filter((w) => w.id !== id); ui.wikiId = null; }, 'página excluída', true, true); });
       return;
 
     case 'cal-nav': {
@@ -304,14 +304,14 @@ document.addEventListener('click', (e) => {
       const subs = db.projects.filter((x) => x.parentId === id).length;
       const v = db.versions.filter((x) => x.projectId === id).length;
       ask({ title: `Excluir o projeto ${p.name}?`, message: `Serão excluídas ${plural(n, 'tarefa', 'tarefas')}, sprints, versões e páginas da wiki deste projeto. ${subs ? `${plural(subs, 'subprojeto ficará', 'subprojetos ficarão')} sem projeto pai. ` : ''}${v ? `${plural(v, 'versão será removida', 'versões serão removidas')}. ` : ''}É possível desfazer logo em seguida.`, ok: 'Excluir projeto', danger: true })
-        .then((ok) => { if (ok) commit(() => deleteProject(id), 'projeto excluído', true); });
+        .then((ok) => { if (ok) commit(() => deleteProject(id), 'projeto excluído', true, true); });
       return;
     }
     case 'user-del': {
       const u = user(id);
       if (!u || id === db.meId) return;
       ask({ title: `Remover ${u.name}?`, message: 'A pessoa sai das listas de escolha. Tarefas, tempos e comentários antigos continuam com o nome dela.', ok: 'Remover', danger: true })
-        .then((ok) => { if (ok) commit(() => deactivateUser(id), 'pessoa removida', true); });
+        .then((ok) => { if (ok) commit(() => deactivateUser(id), 'pessoa removida', true, true); });
       return;
     }
     case 'user-restore': return commit(() => { const u = user(id); if (u) u.active = true; }, 'pessoa reativada');
@@ -375,7 +375,7 @@ document.addEventListener('click', (e) => {
           commit(() => {
             db.fields = db.fields.filter((x) => x.id !== fl.id);
             db.issues.forEach((i) => { if (i.custom) delete i.custom[fl.id]; });
-          }, 'campo excluído', true);
+          }, 'campo excluído', true, true);
         });
       return;
     }
@@ -469,6 +469,7 @@ document.addEventListener('submit', (e) => {
 function onChange(e) {
   const el = e.target;
   const ds = el.dataset;
+  if (ds.pref === 'atalhos') return definirAtalhosUmaTecla(el.checked);
   if (ds.sel) {
     if (ds.sel === 'project') { ui.project = el.value; ui.boardSprint = 'active'; ui.page = 1; return render(); }
     if (ds.sel === 'me') return commit(() => { db.meId = el.value; }, 'pessoa atual alterada');
@@ -598,9 +599,10 @@ document.addEventListener('keydown', (e) => {
     return guardUnsent(() => openModal({ type: 'palette' }));
   }
   const typing = e.target.closest && e.target.closest(TYPING_SEL);
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !typing && !ui.modal) {
-    e.preventDefault();
-    return undo();
+  if ((e.ctrlKey || e.metaKey) && !typing && !ui.modal) {
+    const tecla = e.key.toLowerCase();
+    if (tecla === 'z' && !e.shiftKey) { e.preventDefault(); return undo(); }
+    if ((tecla === 'z' && e.shiftKey) || (tecla === 'y' && !e.shiftKey)) { e.preventDefault(); return redo(); }
   }
   if (e.key === 'Escape' && ui.modal) {
     e.preventDefault();
@@ -638,7 +640,7 @@ document.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown') { const first = $('#pal-res button[data-act="open"]'); if (first) { e.preventDefault(); first.focus(); } }
     return;
   }
-  if (ui.modal || typing || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!atalhosUmaTecla || ui.modal || typing || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === 'c') {
     e.preventDefault();
     openModal({ type: 'new', defaults: ui.project !== 'all' ? { projectId: ui.project } : {} });
@@ -710,7 +712,7 @@ window.addEventListener('storage', (e) => {
   if (!fresh) return;
   db = fresh;
   IX = null;
-  undoStack.length = 0; // um desfazer aqui devolveria um estado de antes da gravação da outra aba, apagando-a
+  esquecerDesfazer(); // um desfazer ou refazer aqui devolveria um estado de antes da gravação da outra aba, apagando-a
   pendingRaw = null; // os dados salvos agora são legíveis
   if (document.activeElement && document.activeElement.matches && document.activeElement.matches('input, textarea, select')) remotePending = true;
   else render();

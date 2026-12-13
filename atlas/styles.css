@@ -602,6 +602,7 @@ span.cal-ev { background: transparent; border: 1px dashed var(--accent); }
 }
 .toast.error button { background: var(--toast-error-text); color: var(--toast-error-bg); border-color: var(--toast-error-text); }
 .toast .grow { min-width: 0; }
+.toast kbd { margin-left: 0; color: inherit; background: color-mix(in srgb, currentColor 12%, transparent); border-color: color-mix(in srgb, currentColor 40%, transparent); }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
 
