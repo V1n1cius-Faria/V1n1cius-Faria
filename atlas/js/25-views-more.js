@@ -69,8 +69,8 @@ function viewCalendar() {
   const byDay = new Map();
   scoped().filter((i) => i.due && isOpen(i)).forEach((i) => pushTo(byDay, i.due, { kind: 'issue', i })); // legenda: prazos das tarefas abertas
   db.sprints.filter((s) => inScope(s.projectId)).forEach((s) => {
-    pushTo(byDay, s.start, { kind: 'sprint', s, label: `Início ${s.name}` });
-    pushTo(byDay, s.end, { kind: 'sprint', s, label: `Fim ${s.name}` });
+    if (s.start) pushTo(byDay, s.start, { kind: 'sprint', s, label: `Início ${s.name}` }); // sprint sem data não aparece no calendário
+    if (s.end) pushTo(byDay, s.end, { kind: 'sprint', s, label: `Fim ${s.name}` });
   });
   const t = today();
   const monthName = new Date(first + 'T12:00:00Z').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -208,6 +208,8 @@ function burndown(sp) {
   return { total, days, pts };
 }
 function burndownSvg(sp) {
+  const falta = [!sp.start && 'início', !sp.end && 'fim'].filter(Boolean); // sem as duas datas não há eixo: o gráfico não é desenhado
+  if (falta.length) return emptyState(`Esta sprint está sem data de ${falta.join(' e de ')}. Edite a sprint para ver o burndown.`);
   const b = burndown(sp);
   const W = 640; const H = 220; const pad = 30;
   const tot = b.total || 1;

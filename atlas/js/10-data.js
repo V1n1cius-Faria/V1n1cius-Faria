@@ -165,13 +165,17 @@ function normalizeDb(raw, importando = false) {
 
   d.sprints = firstProj ? rows(raw.sprints).map((s) => {
     const nome = String(s.name || 'Sprint').slice(0, 80);
-    // data vazia ou que não existe: ao carregar, entra hoje, com aviso. Na importação nada é inventado: o arquivo é recusado
+    // ao carregar, data vazia ou que não existe deixa a sprint sem essa data, com aviso, como a tarefa fica sem prazo. Nunca entra a data de hoje.
+    // Na importação, data que não existe ou ausente recusa o arquivo; '' é aceito, porque é assim que a exportação grava uma sprint sem data.
     const dataSprint = (v, campo) => {
       if (isDay(v)) return v;
       const vazia = v == null || v === '';
-      if (importando) recusasDados.push(vazia ? `sprint "${nome}": ${campo} vazio` : `sprint "${nome}": ${campo} "${v}" não existe no calendário`);
-      else avisosDados.push(vazia ? `sprint "${nome}": ${campo} vazio; ficou com a data de hoje` : `sprint "${nome}": ${campo} "${v}" não existe; ficou com a data de hoje`);
-      return today();
+      if (importando) {
+        if (v === '') return '';
+        recusasDados.push(vazia ? `sprint "${nome}": ${campo} vazio` : `sprint "${nome}": ${campo} "${v}" não existe no calendário`);
+      }
+      else avisosDados.push(vazia ? `sprint "${nome}": ${campo} vazio; ficou sem data de ${campo}` : `sprint "${nome}": ${campo} "${v}" não existe; ficou sem data de ${campo}`);
+      return '';
     };
     if (dataInvalida(s.closedOn)) avisosDados.push(`sprint "${nome}": data de conclusão "${s.closedOn}" não existe; ficou sem data`);
     const inicio = dataSprint(s.start, 'início');

@@ -404,14 +404,14 @@ function sprintCard(s) {
         <button type="button" class="ghost danger small" data-act="sprint-del" data-id="${esc(s.id)}">Excluir<span class="sr"> ${esc(s.name)}</span></button>` : ''}
       ${s.state === 'active' ? `<button type="button" class="small" data-act="sprint-close" data-id="${esc(s.id)}">Concluir sprint<span class="sr"> ${esc(s.name)}</span></button>` : ''}
     </div>
-    <div class="muted small" style="margin:6px 0 10px">${fmtDate(s.start)} → ${fmtDate(s.end)} · ${plural(items.length, 'tarefa', 'tarefas')} · ${fmtN(pts)} ${pts === 1 ? 'ponto' : 'pontos'} · ${plural(doneN, 'concluída', 'concluídas')}</div>
+    <div class="muted small" style="margin:6px 0 10px">${s.start ? fmtDate(s.start) : 'sem data de início'} → ${s.end ? fmtDate(s.end) : 'sem data de fim'} · ${plural(items.length, 'tarefa', 'tarefas')} · ${fmtN(pts)} ${pts === 1 ? 'ponto' : 'pontos'} · ${plural(doneN, 'concluída', 'concluídas')}</div>
     <div class="stack">${items.map(rowMove).join('') || '<div class="empty-drop">Arraste tarefas para cá</div>'}</div>
   </section>`;
 }
 function viewBacklog() {
   const order = { active: 0, planned: 1, closed: 2 };
   const sprints = db.sprints.filter((s) => inScope(s.projectId))
-    .sort((a, b) => order[a.state] - order[b.state] || a.start.localeCompare(b.start));
+    .sort((a, b) => order[a.state] - order[b.state] || (a.start || '9999-99-99').localeCompare(b.start || '9999-99-99')); // sprint sem início vai para o fim do seu grupo
   const back = scoped().filter((i) => !i.sprintId && isOpen(i)).sort((a, b) => PRIO_RANK[a.priority] - PRIO_RANK[b.priority]);
   return `
     <div class="page-title"><h1>Backlog e sprints</h1></div>
